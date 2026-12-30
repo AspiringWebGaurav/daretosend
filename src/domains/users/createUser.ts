@@ -1,5 +1,5 @@
 import { adminDb } from "@/lib/firebase/admin";
-import { FieldValue } from "firebase-admin/firestore";
+import { FieldValue } from "@/lib/firebase/rest";
 import { COLLECTIONS } from "@/lib/constants";
 import type { UserDoc } from "@/types/user";
 import type { Role } from "@/types/roles";

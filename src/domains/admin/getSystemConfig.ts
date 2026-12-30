@@ -1,5 +1,5 @@
 import { adminDb } from "@/lib/firebase/admin";
-import { FieldValue } from "firebase-admin/firestore";
+import { FieldValue } from "@/lib/firebase/rest";
 import { COLLECTIONS, SYSTEM_CONFIG_DOC } from "@/lib/constants";
 import { DEFAULT_SYSTEM_CONFIG } from "@/types/systemConfig";
 import { writeAuditLog } from "@/domains/audit/writeAuditLog";

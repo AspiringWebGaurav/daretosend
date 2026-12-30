@@ -3,7 +3,7 @@ import { replyToMessage } from "@/domains/messages/replyToMessage";
 import { adminDb } from "@/lib/firebase/admin";
 import { COLLECTIONS } from "@/lib/constants";
 import { ok, err, unauthorized, forbidden, notFound } from "@/lib/apiResponse";
-import { FieldValue } from "firebase-admin/firestore";
+import { FieldValue } from "@/lib/firebase/rest";
 import type { NextRequest } from "next/server";
 import type { MessageDoc } from "@/types/message";
 

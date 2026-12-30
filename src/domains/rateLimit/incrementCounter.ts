@@ -1,5 +1,5 @@
 import { adminDb } from "@/lib/firebase/admin";
-import { FieldValue } from "firebase-admin/firestore";
+import { FieldValue } from "@/lib/firebase/rest";
 import { COLLECTIONS, RATE_LIMIT_PER_DAY } from "@/lib/constants";
 
 class RateLimitError extends Error {

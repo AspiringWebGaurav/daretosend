@@ -1,4 +1,4 @@
-import { adminDb } from "@/lib/firebase/admin";
+import { getDocument } from "@/lib/firebase/rest";
 import { COLLECTIONS } from "@/lib/constants";
 import { ok } from "@/lib/apiResponse";
 import { type NextRequest } from "next/server";
@@ -6,7 +6,7 @@ import { type NextRequest } from "next/server";
 /**
  * GET /api/users/check/[username]
  * Checks if a username exists. Public endpoint (no auth required).
- * Used by the public profile page to validate usernames before rendering.
+ * Uses the edge-safe Firestore REST client (zero firebase-admin / protobufjs).
  */
 export async function GET(
     _req: NextRequest,
@@ -26,12 +26,9 @@ export async function GET(
         });
     }
 
-    const snap = await adminDb
-        .collection(COLLECTIONS.USERNAMES)
-        .doc(normalized)
-        .get();
+    const usernameDoc = await getDocument(COLLECTIONS.USERNAMES, normalized);
 
-    if (!snap.exists) {
+    if (!usernameDoc) {
         return new Response(JSON.stringify({ success: false, error: "Not found" }), {
             status: 404,
             headers: {
@@ -41,13 +38,13 @@ export async function GET(
         });
     }
 
-    const uid = snap.data()?.uid;
-    let displayName = null;
+    const uid = typeof usernameDoc.uid === "string" ? usernameDoc.uid : null;
+    let displayName: string | null = null;
 
     if (uid) {
-        const userSnap = await adminDb.collection(COLLECTIONS.USERS).doc(uid).get();
-        if (userSnap.exists) {
-            displayName = userSnap.data()?.displayName || null;
+        const userDoc = await getDocument(COLLECTIONS.USERS, uid);
+        if (userDoc && typeof userDoc.displayName === "string") {
+            displayName = userDoc.displayName;
         }
     }
 
@@ -56,7 +53,7 @@ export async function GET(
             exists: true,
             username: normalized,
             displayName,
-            uid: uid || null,
+            uid,
         },
         200,
         {

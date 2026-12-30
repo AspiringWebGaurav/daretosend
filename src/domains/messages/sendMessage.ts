@@ -1,5 +1,5 @@
 import { adminDb } from "@/lib/firebase/admin";
-import { FieldValue } from "firebase-admin/firestore";
+import { FieldValue } from "@/lib/firebase/rest";
 import { COLLECTIONS } from "@/lib/constants";
 import { runModerationPipeline } from "@/domains/moderation/pipeline";
 import { incrementCounter, RateLimitError, type RateLimitQuota } from "@/domains/rateLimit/incrementCounter";
