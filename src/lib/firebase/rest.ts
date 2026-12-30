@@ -92,14 +92,28 @@ function pemToDerBytes(pem: string): ArrayBuffer {
     return bytes.buffer;
 }
 
+function stripWrappingQuotes(value: string | undefined): string {
+    if (!value) return "";
+    let v = value.trim();
+    if (
+        (v.startsWith('"') && v.endsWith('"')) ||
+        (v.startsWith("'") && v.endsWith("'"))
+    ) {
+        v = v.slice(1, -1);
+    }
+    return v.trim();
+}
+
 function getServiceAccountEnv(): {
     projectId: string;
     clientEmail: string;
     privateKey: string;
 } {
-    const projectId = process.env.FIREBASE_PROJECT_ID?.trim();
-    const clientEmail = process.env.FIREBASE_CLIENT_EMAIL?.trim();
-    const privateKey = process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, "\n").trim();
+    const projectId = stripWrappingQuotes(process.env.FIREBASE_PROJECT_ID);
+    const clientEmail = stripWrappingQuotes(process.env.FIREBASE_CLIENT_EMAIL);
+    const privateKey = stripWrappingQuotes(process.env.FIREBASE_PRIVATE_KEY)
+        .replace(/\\n/g, "\n")
+        .trim();
 
     if (!projectId || !clientEmail || !privateKey) {
         throw new Error(
