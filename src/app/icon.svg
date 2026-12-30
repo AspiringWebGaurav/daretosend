@@ -1,0 +1,16 @@
+<svg width="64" height="64" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="dts-fav-grad" x1="8" y1="8" x2="92" y2="92" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4F46E5" />
+      <stop offset="52%" stop-color="#6366F1" />
+      <stop offset="100%" stop-color="#8B5CF6" />
+    </linearGradient>
+  </defs>
+  <circle cx="50" cy="50" r="48" fill="#FFFFFF" stroke="#E4E4E7" stroke-width="2.5" />
+  <circle cx="50" cy="50" r="42" stroke="#EEF2FF" stroke-width="4" />
+  <path d="M 50 8 A 42 42 0 1 1 20.3 20.3" stroke="url(#dts-fav-grad)" stroke-width="5.2" stroke-linecap="round" />
+  <path d="M 22.5 38 L 22.5 62 L 29.5 62 A 12 12 0 0 0 29.5 38 Z" stroke="url(#dts-fav-grad)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M 42.5 38 L 57.5 38" stroke="url(#dts-fav-grad)" stroke-width="6" stroke-linecap="round" />
+  <path d="M 50 38 L 50 62" stroke="url(#dts-fav-grad)" stroke-width="6" stroke-linecap="round" />
+  <path d="M 76 42.5 C 76 39 72.6 37.5 68.5 37.5 C 64.2 37.5 61.5 39.7 61.5 43.2 C 61.5 50 76.5 49 76.5 57.2 C 76.5 60.8 73.2 62.5 68.2 62.5 C 63.8 62.5 61 60.5 60.5 57.5" stroke="url(#dts-fav-grad)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

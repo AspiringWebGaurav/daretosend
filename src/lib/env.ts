@@ -1,31 +1,18 @@
 /**
- * Dynamic base URL detection — no hardcoded domains.
- * Server-side: uses VERCEL_URL (auto-injected by Vercel) or throws if missing.
+ * Dynamic base URL detection — platform-agnostic (Cloudflare Workers & local dev).
+ * Server-side: uses NEXT_PUBLIC_SITE_URL or falls back to localhost in dev.
  * Client-side: uses window.location.origin.
  */
 export function getBaseUrl(): string {
     if (typeof window !== "undefined") {
         return window.location.origin;
     }
-    if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
-        return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`;
-    }
-    if (process.env.VERCEL_URL) {
-        return `https://${process.env.VERCEL_URL}`;
-    }
-    // Fallback gracefully to the environment variable if defined, else default
     return process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 }
 
 export function getHost(): string {
     if (typeof window !== "undefined") {
         return window.location.host;
-    }
-    if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
-        return process.env.VERCEL_PROJECT_PRODUCTION_URL;
-    }
-    if (process.env.VERCEL_URL) {
-        return process.env.VERCEL_URL;
     }
     if (process.env.NEXT_PUBLIC_SITE_URL) {
         try {
@@ -48,6 +35,5 @@ export function requireEnv(key: string): string {
     return value;
 }
 
-export const isProd =
-    process.env.VERCEL_ENV === "production" || process.env.NODE_ENV === "production";
+export const isProd = process.env.NODE_ENV === "production";
 export const isDev = process.env.NODE_ENV === "development";

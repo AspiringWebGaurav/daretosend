@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { adminAuth } from "@/lib/firebase/admin";
 import { createUser } from "@/domains/users/createUser";
+import { setCustomClaims } from "@/domains/auth/setCustomClaims";
 import { ok, err, unauthorized } from "@/lib/apiResponse";
 import { SESSION_COOKIE_NAME, SESSION_COOKIE_MAX_AGE, SEEDED_ROLES } from "@/lib/constants";
 import type { Role } from "@/types/roles";
@@ -31,6 +32,11 @@ export async function POST(req: NextRequest) {
             photoURL: decoded.picture ?? "",
             role,
         });
+
+        // Sync custom claim for newly created seeded admins so JWT matches Firestore role
+        if (isNew && role !== "user") {
+            await setCustomClaims(decoded.uid, role);
+        }
 
         // Create session cookie (5 day expiry)
         const expiresIn = SESSION_COOKIE_MAX_AGE * 1000; // ms

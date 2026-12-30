@@ -3,9 +3,10 @@ import * as React from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { useRouter, useSearchParams } from "next/navigation"
-import { Check, Copy, Loader2, Sparkles, X, AlertCircle, ArrowRight } from "lucide-react"
+import { Check, Copy, Sparkles, X, AlertCircle, ArrowRight, ExternalLink } from "lucide-react"
+import { DtsInlineLoader, DtsPageLoader } from "@/components/ui/DtsLoader"
+import { startRouteLoader } from "@/components/layout/NavigationLoader"
 
 type AvailabilityStatus = "idle" | "checking" | "available" | "taken" | "invalid" | "error"
 
@@ -21,6 +22,14 @@ function generateSuggestions(base: string): string[] {
 }
 
 export default function OnboardingPage() {
+    return (
+        <React.Suspense fallback={<DtsPageLoader className="flex-1 p-4 sm:p-8 min-h-[75dvh]" />}>
+            <OnboardingContent />
+        </React.Suspense>
+    )
+}
+
+function OnboardingContent() {
     const router = useRouter()
     const searchParams = useSearchParams()
     const returnTo = searchParams.get("returnTo")
@@ -207,7 +216,7 @@ export default function OnboardingPage() {
                         animate={{ opacity: 1, y: 0 }}
                         className="flex items-center gap-1.5 text-muted-foreground"
                     >
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        <DtsInlineLoader size={14} />
                         <span className="text-xs font-medium">Checking availability...</span>
                     </motion.div>
                 )
@@ -262,7 +271,7 @@ export default function OnboardingPage() {
     })()
 
     return (
-        <div className="flex-1 flex items-center justify-center p-8 min-h-[80vh]">
+        <div className="flex-1 flex items-center justify-center p-4 sm:p-8 min-h-[75dvh]">
             <motion.div
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
@@ -278,38 +287,36 @@ export default function OnboardingPage() {
                             exit={{ opacity: 0, y: -20 }}
                             transition={{ duration: 0.4 }}
                         >
-                            <Card className="border-border/50 shadow-xl overflow-hidden">
-                                <div className="h-1.5 bg-gradient-to-r from-primary via-primary/80 to-primary/40 w-full" />
-
-                                <CardHeader className="text-center pt-10 pb-6">
+                            <div className="space-y-6">
+                                <div className="text-center space-y-2 pb-2 border-b border-border/60">
                                     <motion.div
                                         initial={{ scale: 0 }}
                                         animate={{ scale: 1 }}
                                         transition={{ type: "spring", stiffness: 200, delay: 0.15 }}
-                                        className="mx-auto h-16 w-16 rounded-full bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center mb-4 ring-4 ring-primary/5"
+                                        className="mx-auto h-14 w-14 rounded-full bg-primary/10 flex items-center justify-center mb-4"
                                     >
-                                        <Sparkles className="h-7 w-7 text-primary" />
+                                        <Sparkles className="h-6 w-6 text-primary" />
                                     </motion.div>
-                                    <CardTitle className="text-2xl font-bold tracking-tight">Welcome to DareToSend!</CardTitle>
-                                    <CardDescription className="text-base mt-1">
+                                    <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Welcome to DareToSend!</h1>
+                                    <p className="text-sm sm:text-base text-muted-foreground pb-4">
                                         Claim your unique link to start receiving anonymous feedback.
-                                    </CardDescription>
-                                </CardHeader>
+                                    </p>
+                                </div>
 
-                                <CardContent className="pb-10 px-8">
+                                <div className="pb-6">
                                     <form onSubmit={handleClaim} className="space-y-5">
                                         {/* Username Input */}
                                         <div className="space-y-2">
                                             <label className="text-sm font-medium text-foreground">Choose your username</label>
                                             <div className={`flex items-center gap-0 rounded-lg border bg-background overflow-hidden transition-all duration-200 ${inputBorderClass}`}>
-                                                <span className="text-sm text-muted-foreground px-3.5 py-3 bg-muted/40 border-r whitespace-nowrap font-mono">
+                                                <span className="text-xs sm:text-sm text-muted-foreground px-2.5 sm:px-3.5 py-3 bg-muted/40 border-r whitespace-nowrap font-mono max-w-[46%] truncate">
                                                     {typeof window !== "undefined" ? window.location.host : "daretosend.eu.cc"}/
                                                 </span>
                                                 <Input
                                                     placeholder="your_username"
                                                     value={username}
                                                     onChange={handleRawInput}
-                                                    className="border-0 focus-visible:ring-0 shadow-none text-base font-mono h-11"
+                                                    className="border-0 focus-visible:ring-0 shadow-none text-base font-mono h-11 min-w-0"
                                                     maxLength={20}
                                                     autoFocus
                                                     autoComplete="off"
@@ -320,7 +327,7 @@ export default function OnboardingPage() {
                                                     <AnimatePresence mode="wait">
                                                         {status === "checking" && (
                                                             <motion.div key="spin" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                                                                <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                                                                <DtsInlineLoader size={16} />
                                                             </motion.div>
                                                         )}
                                                         {status === "available" && (
@@ -422,7 +429,7 @@ export default function OnboardingPage() {
                                             disabled={!canClaim}
                                         >
                                             {isSubmitting ? (
-                                                <><Loader2 className="h-4 w-4 animate-spin mr-2" /> Claiming...</>
+                                                <><DtsInlineLoader size={16} className="mr-2" /> Claiming...</>
                                             ) : (
                                                 "Claim Your Link"
                                             )}
@@ -432,8 +439,8 @@ export default function OnboardingPage() {
                                             You can&apos;t change your username after claiming.
                                         </p>
                                     </form>
-                                </CardContent>
-                            </Card>
+                                </div>
+                            </div>
                         </motion.div>
                     ) : (
                         <motion.div
@@ -442,49 +449,61 @@ export default function OnboardingPage() {
                             animate={{ opacity: 1, scale: 1 }}
                             transition={{ duration: 0.5, type: "spring", stiffness: 150 }}
                         >
-                            <Card className="border-border/50 shadow-xl overflow-hidden">
-                                <div className="h-1.5 bg-gradient-to-r from-green-500 via-emerald-500 to-teal-500 w-full" />
-                                <CardHeader className="text-center pt-10 pb-4">
+                            <div className="space-y-6">
+                                <div className="text-center space-y-2 pb-4 border-b border-border/60">
                                     <motion.div
                                         initial={{ scale: 0 }}
                                         animate={{ scale: 1 }}
                                         transition={{ type: "spring", stiffness: 200, delay: 0.2 }}
-                                        className="mx-auto h-16 w-16 rounded-full bg-green-500/10 flex items-center justify-center mb-4 ring-4 ring-green-500/10"
+                                        className="mx-auto h-14 w-14 rounded-full bg-green-500/10 flex items-center justify-center mb-4"
                                     >
-                                        <Check className="h-8 w-8 text-green-500" />
+                                        <Check className="h-7 w-7 text-green-500" />
                                     </motion.div>
-                                    <CardTitle className="text-2xl">You&apos;re all set! 🎉</CardTitle>
-                                    <CardDescription className="text-base mt-1">
+                                    <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">You&apos;re all set!</h1>
+                                    <p className="text-sm sm:text-base text-muted-foreground">
                                         Share this link with anyone to receive anonymous feedback.
-                                    </CardDescription>
-                                </CardHeader>
-                                <CardContent className="pb-10 px-8 space-y-6">
-                                    <div className="flex items-center gap-2 rounded-lg border bg-muted/20 p-3.5">
-                                        <code className="flex-1 text-sm font-mono truncate text-foreground">
-                                            {claimedLink}
-                                        </code>
-                                        <Button
-                                            variant="ghost"
-                                            size="sm"
-                                            onClick={handleCopy}
-                                            className="shrink-0"
+                                    </p>
+                                </div>
+                                <div className="space-y-6">
+                                    <div className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-lg border bg-muted/20 p-3.5">
+                                        <a
+                                            href={claimedLink ?? undefined}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="flex-1 min-w-0 text-xs sm:text-sm font-mono truncate text-foreground hover:underline underline-offset-4"
+                                            title="Open your link in a new tab"
                                         >
-                                            {copied ? (
-                                                <><Check className="h-4 w-4 mr-1" /> Copied!</>
-                                            ) : (
-                                                <><Copy className="h-4 w-4 mr-1" /> Copy</>
-                                            )}
-                                        </Button>
+                                            {claimedLink}
+                                        </a>
+                                        <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                onClick={handleCopy}
+                                                className="flex-1 sm:flex-none min-h-[40px] sm:min-h-0"
+                                            >
+                                                {copied ? (
+                                                    <><Check className="h-4 w-4 mr-1" /> Copied!</>
+                                                ) : (
+                                                    <><Copy className="h-4 w-4 mr-1" /> Copy</>
+                                                )}
+                                            </Button>
+                                            <a href={claimedLink ?? undefined} target="_blank" rel="noopener noreferrer" className="flex-1 sm:flex-none">
+                                                <Button type="button" variant="outline" size="sm" className="w-full sm:w-auto min-h-[40px] sm:min-h-0">
+                                                    <ExternalLink className="h-4 w-4 mr-1" /> Open
+                                                </Button>
+                                            </a>
+                                        </div>
                                     </div>
                                     <Button
                                         size="lg"
                                         className="w-full text-base h-12"
-                                        onClick={() => router.push(returnTo ? decodeURIComponent(returnTo) : "/dashboard")}
+                                        onClick={() => { startRouteLoader(); router.push(returnTo ? decodeURIComponent(returnTo) : "/dashboard") }}
                                     >
                                         {returnTo ? "Return to Profile" : "Go to Dashboard"}
                                     </Button>
-                                </CardContent>
-                            </Card>
+                                </div>
+                            </div>
                         </motion.div>
                     )}
                 </AnimatePresence>

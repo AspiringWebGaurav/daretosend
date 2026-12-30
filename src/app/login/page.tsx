@@ -7,14 +7,13 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { auth } from "@/lib/firebase/client"
 import { GoogleAuthProvider, signInWithPopup } from "firebase/auth"
 import Link from "next/link"
+import { DtsInlineLoader, DtsPageLoader } from "@/components/ui/DtsLoader"
+import { DtsLogo } from "@/components/ui/DtsLogo"
+import { startRouteLoader } from "@/components/layout/NavigationLoader"
 
 export default function LoginPage() {
     return (
-        <Suspense fallback={
-            <div className="min-h-screen flex items-center justify-center bg-white">
-                <div className="h-8 w-8 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin" />
-            </div>
-        }>
+        <Suspense fallback={<DtsPageLoader className="min-h-dvh bg-white" size="lg" />}>
             <LoginContent />
         </Suspense>
     )
@@ -90,18 +89,14 @@ function LoginContent() {
 
             if (res.ok) {
                 const data = await res.json()
-                // Brief transition pause for premium feel
-                setTimeout(() => {
-                    if (data.data?.isNew) {
-                        router.push(returnTo ? `/dashboard/onboarding?returnTo=${encodeURIComponent(returnTo)}` : '/dashboard/onboarding')
-                    } else {
-                        router.push(returnTo ? decodeURIComponent(returnTo) : '/dashboard')
-                    }
-                }, 800)
+                if (data.data?.isNew) {
+                    startRouteLoader()
+                    router.push(returnTo ? `/dashboard/onboarding?returnTo=${encodeURIComponent(returnTo)}` : '/dashboard/onboarding')
+                } else {
+                    startRouteLoader(); router.push(returnTo ? decodeURIComponent(returnTo) : '/dashboard')
+                }
             } else {
-                setTimeout(() => {
-                    router.push(returnTo ? decodeURIComponent(returnTo) : '/dashboard')
-                }, 800)
+                startRouteLoader(); router.push(returnTo ? decodeURIComponent(returnTo) : '/dashboard')
             }
         } catch (err: unknown) {
             console.error("Login Error:", err)
@@ -116,20 +111,18 @@ function LoginContent() {
     }
 
     return (
-        <div className="min-h-screen flex flex-col bg-white text-neutral-900 selection:bg-indigo-100 selection:text-indigo-900 font-sans overflow-hidden">
+        <div className="min-h-dvh flex flex-col bg-white text-neutral-900 selection:bg-indigo-100 selection:text-indigo-900 font-sans overflow-x-clip">
 
             {/* Navbar */}
-            <header className="fixed top-0 left-0 right-0 z-50 flex h-20 items-center justify-between px-6 lg:px-12 backdrop-blur-md bg-white/70 border-b border-neutral-100/50">
-                <Link href="/" className="flex items-center gap-2.5 font-bold tracking-tight text-xl text-neutral-900 transition-opacity hover:opacity-80">
-                    <div className="h-7 w-7 rounded-lg bg-neutral-900 text-white flex items-center justify-center text-sm shadow-sm ring-1 ring-neutral-900/10">
-                        D
-                    </div>
+            <header className="fixed top-0 left-0 right-0 z-50 flex h-16 sm:h-20 w-full items-center justify-between px-4 sm:px-6 lg:px-10 xl:px-12 backdrop-blur-md bg-white/70 border-b border-neutral-100/50">
+                <Link href="/" className="flex items-center gap-2.5 font-bold tracking-tight text-lg sm:text-xl text-neutral-900 transition-opacity hover:opacity-80">
+                    <DtsLogo size={32} variant="tile" />
                     DareToSend
                 </Link>
             </header>
 
             {/* Main Content - Two Column Layout */}
-            <main className="flex-1 flex flex-col lg:flex-row pt-20">
+            <main className="flex-1 flex flex-col lg:flex-row pt-16 sm:pt-20">
 
                 {/* Left Side: Product Context */}
                 <div className="relative flex-1 hidden lg:flex flex-col justify-center px-12 lg:px-24 bg-neutral-50/50 border-r border-neutral-100/80 overflow-hidden">
@@ -207,7 +200,7 @@ function LoginContent() {
                                 >
                                     {(isLoading || isRedirecting) ? (
                                         <div className="flex items-center gap-3 text-neutral-600">
-                                            <div className="h-5 w-5 rounded-full border-2 border-current border-t-transparent animate-spin" />
+                                            <DtsInlineLoader size={20} />
                                             {isRedirecting ? "Redirecting to dashboard..." : "Signing you in..."}
                                         </div>
                                     ) : (
@@ -233,9 +226,9 @@ function LoginContent() {
             </main>
 
             {/* Optional Minimal Footer */}
-            <footer className="relative z-10 border-t border-neutral-100 bg-white py-6 px-6 lg:px-12 flex items-center justify-between text-xs font-medium text-neutral-400">
+            <footer className="relative z-10 border-t border-neutral-100 bg-white py-6 px-4 sm:px-6 lg:px-10 xl:px-12 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs font-medium text-neutral-400">
                 <div>© {new Date().getFullYear()} DareToSend.</div>
-                <div className="flex gap-4">
+                <div className="flex flex-wrap justify-center gap-4">
                     <Link href="/" className="hover:text-neutral-900 transition-colors">Home</Link>
                     <Link href="/legal/terms" className="hover:text-neutral-900 transition-colors">Terms</Link>
                     <Link href="/legal/privacy" className="hover:text-neutral-900 transition-colors">Privacy</Link>

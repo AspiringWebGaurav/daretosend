@@ -1,9 +1,9 @@
 "use client"
 import * as React from "react"
 import { motion, AnimatePresence } from "framer-motion"
-import { Search, Loader2, MessageSquare, Reply, Trash2, Circle, Mail, MailOpen, AlertCircle, RefreshCw } from "lucide-react"
+import { Search, MessageSquare, Reply, Trash2, Circle, Mail, MailOpen, AlertCircle, RefreshCw, ArrowLeft } from "lucide-react"
+import { DtsInlineLoader, DtsPageLoader } from "@/components/ui/DtsLoader"
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -175,11 +175,7 @@ function InboxContent() {
     }
 
     if (authLoading || loading) {
-        return (
-            <div className="flex items-center justify-center h-[60vh]">
-                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-            </div>
-        )
+        return <DtsPageLoader />
     }
 
     if (inboxError) {
@@ -203,7 +199,7 @@ function InboxContent() {
     }
 
     return (
-        <div className="flex h-[calc(100vh-8rem)] gap-6">
+        <div className="flex flex-col md:flex-row min-h-[calc(100dvh-7.5rem)] md:min-h-0 md:h-full gap-4 md:gap-6 relative overflow-hidden">
             {/* Inline action error banner */}
             <AnimatePresence>
                 {actionError && (
@@ -219,7 +215,7 @@ function InboxContent() {
                     </motion.div>
                 )}
             </AnimatePresence>
-            <div className="w-full md:w-1/3 flex flex-col gap-4">
+            <div className={`${selectedMsg ? 'hidden md:flex' : 'flex'} w-full md:w-1/3 flex-col gap-4 min-w-0`}>
                 <div className="flex items-center justify-between px-1">
                     <h1 className="text-2xl font-bold tracking-tight">Inbox</h1>
                     <div className="flex items-center gap-2">
@@ -290,8 +286,8 @@ function InboxContent() {
                                                 </span>
                                             </div>
                                             <div className="flex items-center gap-2">
-                                                {/* Hover actions */}
-                                                <div className="flex flex-row gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                {/* Hover actions (always visible on touch devices) */}
+                                                <div className="flex flex-row gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
                                                     <button
                                                         type="button"
                                                         onClick={(e) => { e.stopPropagation(); handleToggleRead(msg.id, !isUnread); }}
@@ -323,7 +319,7 @@ function InboxContent() {
                 </div>
             </div>
 
-            <Card className="hidden md:flex flex-1 flex-col overflow-hidden bg-background rounded-2xl shadow-sm border border-border/60">
+            <div className={`${selectedMsg ? 'flex' : 'hidden md:flex'} flex-1 flex-col overflow-hidden bg-background md:border-l md:border-border/60 min-w-0`}>
                 <AnimatePresence mode="wait">
                     {selectedMsg ? (
                         <motion.div
@@ -334,15 +330,25 @@ function InboxContent() {
                             transition={{ duration: 0.2, ease: "easeInOut" }}
                             className="flex flex-col h-full"
                         >
-                            <CardHeader className="border-b bg-muted/10 px-8 py-6">
-                                <div className="flex justify-between items-start">
-                                    <div className="space-y-2">
-                                        <CardTitle className="text-xl tracking-tight flex items-center gap-2">
+                            <div className="border-b bg-background px-4 sm:px-6 lg:px-8 py-4 sm:py-6">
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => setSelectedId(null)}
+                                    className="md:hidden -ml-2 mb-3 w-fit text-muted-foreground hover:text-foreground gap-1.5"
+                                >
+                                    <ArrowLeft className="h-4 w-4" />
+                                    Back to Inbox
+                                </Button>
+                                <div className="flex flex-col sm:flex-row justify-between items-start gap-3">
+                                    <div className="space-y-2 min-w-0">
+                                        <h2 className="text-lg sm:text-xl font-semibold tracking-tight flex flex-wrap items-center gap-2">
                                             {selectedMsg.identityMode === 'anonymous' ? 'Anonymous Sender' : `Message from ${selectedMsg.displayName || 'Named User'}`}
                                             {selectedMsg.identityMode === 'anonymous' && (
                                                 <Badge variant="outline" className="ml-2 font-normal rounded-full px-2.5 text-xs bg-muted/40">Incognito</Badge>
                                             )}
-                                        </CardTitle>
+                                        </h2>
                                         <p className="text-sm text-muted-foreground font-medium flex items-center gap-2">
                                             <span>Received • {formatDate(selectedMsg.approvedAt || selectedMsg.createdAt)}</span>
                                             {!selectedMsg.readAt ? (
@@ -374,8 +380,8 @@ function InboxContent() {
                                         </Button>
                                     </div>
                                 </div>
-                            </CardHeader>
-                            <CardContent className="flex-1 overflow-y-auto px-8 py-8 bg-card">
+                            </div>
+                            <div className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 bg-background">
                                 <div className="max-w-prose space-y-8">
                                     <p className="text-[17px] leading-relaxed text-foreground whitespace-pre-wrap">{selectedMsg.content}</p>
 
@@ -439,7 +445,7 @@ function InboxContent() {
                                                                 className="flex-1 sm:flex-none"
                                                             >
                                                                 {isReplying ? (
-                                                                    <Loader2 className="h-4 w-4 animate-spin mr-1" />
+                                                                    <DtsInlineLoader size={16} className="mr-1" />
                                                                 ) : (
                                                                     <Reply className="h-4 w-4 mr-1" />
                                                                 )}
@@ -472,7 +478,7 @@ function InboxContent() {
                                         </div>
                                     )}
                                 </div>
-                            </CardContent>
+                            </div>
                         </motion.div>
                     ) : (
                         <motion.div
@@ -480,10 +486,10 @@ function InboxContent() {
                             initial={{ opacity: 0 }}
                             animate={{ opacity: 1 }}
                             exit={{ opacity: 0 }}
-                            className="flex-1 flex flex-col items-center justify-center space-y-6 p-8 bg-card"
+                            className="flex-1 flex flex-col items-center justify-center space-y-6 p-8 bg-background"
                         >
-                            <div className="h-24 w-24 rounded-3xl bg-muted/40 flex items-center justify-center border border-dashed border-border shadow-sm">
-                                <MessageSquare className="h-10 w-10 text-muted-foreground/40" />
+                            <div className="h-20 w-20 rounded-full bg-muted/50 flex items-center justify-center">
+                                <MessageSquare className="h-9 w-9 text-muted-foreground/40" />
                             </div>
                             <div className="text-center space-y-1.5">
                                 <h3 className="text-xl font-semibold tracking-tight text-foreground">No conversation selected</h3>
@@ -492,7 +498,7 @@ function InboxContent() {
                         </motion.div>
                     )}
                 </AnimatePresence>
-            </Card>
+            </div>
         </div>
     )
 }

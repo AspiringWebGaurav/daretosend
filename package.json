@@ -3,43 +3,55 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev --webpack",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "build:cf": "opennextjs-cloudflare build",
+    "preview:cf": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
+    "deploy:cf": "opennextjs-cloudflare build && opennextjs-cloudflare deploy"
   },
   "dependencies": {
-    "@radix-ui/react-dropdown-menu": "^2.1.16",
-    "@radix-ui/react-switch": "^1.2.6",
+    "@radix-ui/react-dropdown-menu": "^2.3.3",
+    "@radix-ui/react-switch": "^1.4.8",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "date-fns": "^4.1.0",
-    "firebase": "^12.10.0",
-    "firebase-admin": "^13.7.0",
-    "framer-motion": "^12.34.4",
-    "lucide-react": "^0.576.0",
-    "next": "16.1.6",
-    "react": "19.2.3",
-    "react-dom": "19.2.3",
-    "tailwind-merge": "^3.5.0",
+    "date-fns": "^4.4.0",
+    "firebase": "^13.5.1",
+    "firebase-admin": "^14.7.0",
+    "framer-motion": "^15.0.3",
+    "gsap": "^3.15.1",
+    "lucide-react": "^1.97.0",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tailwind-merge": "^3.7.3",
     "tailwindcss-animate": "^1.0.7"
   },
   "devDependencies": {
-    "@types/node": "^20",
-    "@types/react": "^19",
-    "@types/react-dom": "^19",
-    "autoprefixer": "^10.4.27",
+    "@next/eslint-plugin-next": "16.5.3",
+    "@opennextjs/cloudflare": "^1.21.2",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "autoprefixer": "^10.7.1",
     "babel-plugin-react-compiler": "1.0.0",
-    "eslint": "^9",
-    "eslint-config-next": "16.1.6",
-    "postcss": "^8.5.6",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^16.4.0",
+    "postcss": "^8.5.35",
     "tailwindcss": "^3.4.19",
-    "typescript": "^5"
+    "typescript": "^5",
+    "typescript-eslint": "^8.79.0",
+    "wrangler": "^4.177.0"
+  },
+  "overrides": {
+    "node-domexception": "file:./vendor/node-domexception"
   },
   "allowScripts": {
-    "@firebase/util@1.14.0": true,
-    "protobufjs@7.5.4": true,
     "sharp@0.34.5": true,
-    "unrs-resolver@1.11.1": true
+    "unrs-resolver@1.11.1": true,
+    "protobufjs@7.6.6": true,
+    "@firebase/util@1.15.4": true
   }
 }

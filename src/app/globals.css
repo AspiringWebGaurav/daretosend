@@ -48,7 +48,8 @@
     scroll-behavior: smooth;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground font-mono;
+    font-variant-numeric: tabular-nums;
   }
   
   /* Hide scrollbar for Chrome, Safari and Opera */
@@ -60,5 +61,132 @@
   html, body {
     -ms-overflow-style: none;  /* IE and Edge */
     scrollbar-width: none;  /* Firefox */
+  }
+}
+
+/* Global GPU-composited DTS V4 loader animations (single definition, zero per-instance style tags) */
+@keyframes dts-orbit-rotate {
+  0% { transform: rotate(0deg) translateZ(0); }
+  100% { transform: rotate(360deg) translateZ(0); }
+}
+
+@keyframes dts-orbit-dash {
+  0% {
+    stroke-dasharray: 28 240;
+    stroke-dashoffset: 0;
+  }
+  50% {
+    stroke-dasharray: 165 240;
+    stroke-dashoffset: -45;
+  }
+  100% {
+    stroke-dasharray: 28 240;
+    stroke-dashoffset: -264;
+  }
+}
+
+@keyframes dts-stroke-cycle {
+  0% {
+    stroke-dashoffset: 100;
+    opacity: 0.42;
+  }
+  28%, 62% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: -100;
+    opacity: 0.42;
+  }
+}
+
+@keyframes dts-soft-pulse {
+  0%, 100% { opacity: 0.9; transform: scale(0.985) translateZ(0); }
+  50% { opacity: 1; transform: scale(1) translateZ(0); }
+}
+
+@keyframes dts-inline-dash {
+  0% { stroke-dasharray: 24 220; stroke-dashoffset: 0; }
+  50% { stroke-dasharray: 148 220; stroke-dashoffset: -42; }
+  100% { stroke-dasharray: 24 220; stroke-dashoffset: -245; }
+}
+
+.dts-loader-shell {
+  contain: layout style paint;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  transform: translateZ(0);
+  animation: dts-soft-pulse 2.1s ease-in-out infinite;
+}
+
+.dts-loader-orbit {
+  transform-origin: 50px 50px;
+  will-change: transform;
+  animation: dts-orbit-rotate 1.85s linear infinite;
+}
+
+.dts-loader-ring-stroke {
+  animation: dts-orbit-dash 1.55s cubic-bezier(0.45, 0.05, 0.25, 0.95) infinite;
+}
+
+.dts-loader-letter {
+  stroke-dasharray: 100;
+  animation: dts-stroke-cycle 2.05s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.dts-loader-letter-t {
+  animation-delay: 0.14s;
+}
+
+.dts-loader-letter-s {
+  animation-delay: 0.28s;
+}
+
+.dts-inline-shell {
+  contain: layout style paint;
+  backface-visibility: hidden;
+  transform: translateZ(0);
+}
+
+.dts-inline-orbit {
+  transform-origin: 50px 50px;
+  will-change: transform;
+  animation: dts-orbit-rotate 1.15s linear infinite;
+}
+
+.dts-inline-arc {
+  animation: dts-inline-dash 1.35s cubic-bezier(0.45, 0.05, 0.25, 0.95) infinite;
+}
+
+.dts-loader-fluid {
+  width: clamp(56px, 14vw, 84px);
+  height: clamp(56px, 14vw, 84px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dts-loader-shell,
+  .dts-loader-orbit,
+  .dts-loader-ring-stroke,
+  .dts-loader-letter,
+  .dts-inline-orbit,
+  .dts-inline-arc {
+    animation: none !important;
+    will-change: auto !important;
+  }
+
+  .dts-loader-letter {
+    stroke-dasharray: none !important;
+    stroke-dashoffset: 0 !important;
+    opacity: 1 !important;
+  }
+
+  .dts-loader-ring-stroke {
+    stroke-dasharray: 210 264 !important;
+    stroke-dashoffset: 0 !important;
+  }
+
+  .dts-inline-arc {
+    stroke-dasharray: 170 220 !important;
+    stroke-dashoffset: 0 !important;
   }
 }

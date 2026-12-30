@@ -1,8 +1,8 @@
 "use client"
 import * as React from "react"
-import { MoreHorizontal, ShieldOff, CheckCircle2, Loader2 } from "lucide-react"
+import { MoreHorizontal, ShieldOff, CheckCircle2 } from "lucide-react"
+import { DtsInlineLoader, DtsPageLoader } from "@/components/ui/DtsLoader"
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
@@ -65,36 +65,31 @@ export default function AdminUsersPage() {
     )
 
     if (loading) {
-        return (
-            <div className="flex items-center justify-center h-[60vh]">
-                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-            </div>
-        )
+        return <DtsPageLoader />
     }
 
     return (
-        <div className="space-y-8">
+        <div className="space-y-6 sm:space-y-8">
             <div>
-                <h1 className="text-3xl font-bold tracking-tight">User Management</h1>
+                <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">User Management</h1>
                 <p className="text-muted-foreground mt-2">View and manage platform users and their moderation status.</p>
             </div>
 
-            <Card>
-                <CardHeader className="flex flex-row items-center justify-between">
+            <section className="space-y-4 border-t border-border pt-6">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                     <div className="space-y-1">
-                        <CardTitle>All Users</CardTitle>
-                        <CardDescription>A list of all users registered on your instance.</CardDescription>
+                        <h2 className="text-lg font-semibold">All Users</h2>
+                        <p className="text-sm text-muted-foreground">A list of all users registered on your instance.</p>
                     </div>
-                    <div className="w-full max-w-sm">
+                    <div className="w-full sm:max-w-sm">
                         <Input
                             placeholder="Search by username or email..."
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                         />
                     </div>
-                </CardHeader>
-                <CardContent>
-                    <div className="border rounded-md">
+                </div>
+                <div className="border-y border-border overflow-x-auto">
                         <Table>
                             <TableHeader className="bg-muted/30">
                                 <TableRow>
@@ -124,7 +119,7 @@ export default function AdminUsersPage() {
                                         <TableCell className="capitalize text-muted-foreground">{user.role}</TableCell>
                                         <TableCell className="text-right">
                                             {actionLoading === user.uid ? (
-                                                <Loader2 className="h-4 w-4 animate-spin ml-auto" />
+                                                <DtsInlineLoader size={16} className="ml-auto" />
                                             ) : (
                                                 <DropdownMenu>
                                                     <DropdownMenuTrigger asChild>
@@ -179,8 +174,7 @@ export default function AdminUsersPage() {
                             </TableBody>
                         </Table>
                     </div>
-                </CardContent>
-            </Card>
+            </section>
         </div>
     )
 }

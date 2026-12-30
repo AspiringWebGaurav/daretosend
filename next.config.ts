@@ -1,10 +1,22 @@
+import path from "node:path";
 import type { NextConfig } from "next";
+
+const projectRoot = path.resolve(process.cwd());
 
 const nextConfig: NextConfig = {
   reactCompiler: true,
   compress: true,
   poweredByHeader: false,
+  agentRules: false,
+  allowedDevOrigins: ["192.168.0.154", "localhost"],
+  outputFileTracingRoot: projectRoot,
+  turbopack: {
+    root: projectRoot,
+  },
   serverExternalPackages: ["firebase-admin"],
+  experimental: {
+    optimizePackageImports: ["lucide-react", "framer-motion", "date-fns"],
+  },
   images: {
     unoptimized: true,
     remotePatterns: [
@@ -14,17 +26,14 @@ const nextConfig: NextConfig = {
       },
     ],
   },
-  experimental: {
-    optimizePackageImports: ["lucide-react", "date-fns", "framer-motion"],
-  },
   headers: async () => [
     {
-      source: "/_next/static/:path*",
+      source: "/(.*)",
       headers: [
-        {
-          key: "Cache-Control",
-          value: "public, max-age=31536000, immutable",
-        },
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        { key: "X-Frame-Options", value: "DENY" },
+        { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
       ],
     },
     {
@@ -37,7 +46,16 @@ const nextConfig: NextConfig = {
       ],
     },
     {
-      source: "/:username((?!api|_next|admin|dashboard|legal|login|favicon\\.ico).*)",
+      source: "/(icon\\.svg|apple-icon\\.png)",
+      headers: [
+        {
+          key: "Cache-Control",
+          value: "public, max-age=604800, stale-while-revalidate=2592000",
+        },
+      ],
+    },
+    {
+      source: "/:username((?!api|_next|admin|dashboard|legal|login|favicon\\.ico|icon\\.svg|apple-icon\\.png).*)",
       headers: [
         {
           key: "Cache-Control",

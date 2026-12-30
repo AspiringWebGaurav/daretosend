@@ -1,9 +1,9 @@
 "use client"
 import * as React from "react"
 import { motion } from "framer-motion"
-import { Users, AlertTriangle, ShieldCheck, Mail, Loader2 } from "lucide-react"
+import { Users, AlertTriangle, ShieldCheck, Mail } from "lucide-react"
+import { DtsPageLoader } from "@/components/ui/DtsLoader"
 
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
 
@@ -54,11 +54,7 @@ export default function AdminOverview() {
     }, [])
 
     if (loading) {
-        return (
-            <div className="flex items-center justify-center h-[60vh]">
-                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-            </div>
-        )
+        return <DtsPageLoader />
     }
 
     const statCards = [
@@ -69,41 +65,36 @@ export default function AdminOverview() {
     ]
 
     return (
-        <div className="space-y-8">
+        <div className="space-y-6 sm:space-y-8">
             <div>
-                <h1 className="text-3xl font-bold tracking-tight">Analytics Overview</h1>
+                <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Analytics Overview</h1>
                 <p className="text-muted-foreground mt-2">Monitor platform metrics, user growth, and moderation queues.</p>
             </div>
 
-            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-y border-border py-6">
                 {statCards.map((stat, i) => (
                     <motion.div
                         key={stat.title}
                         initial={{ opacity: 0, y: 10 }}
                         animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: i * 0.1 }}
+                        transition={{ delay: i * 0.06 }}
+                        className="space-y-1.5"
                     >
-                        <Card className="hover:border-primary/50 transition-colors">
-                            <CardHeader className="flex flex-row items-center justify-between pb-2">
-                                <CardTitle className="text-sm font-medium text-muted-foreground">
-                                    {stat.title}
-                                </CardTitle>
-                                <stat.icon className={`h-4 w-4 ${stat.alert ? 'text-destructive' : 'text-muted-foreground'}`} />
-                            </CardHeader>
-                            <CardContent>
-                                <div className="text-2xl font-bold">{stat.value.toLocaleString()}</div>
-                            </CardContent>
-                        </Card>
+                        <div className="flex items-center justify-between">
+                            <span className="text-sm font-medium text-muted-foreground">{stat.title}</span>
+                            <stat.icon className={`h-4 w-4 ${stat.alert ? 'text-destructive' : 'text-muted-foreground'}`} />
+                        </div>
+                        <div className="text-2xl sm:text-3xl font-bold">{stat.value.toLocaleString()}</div>
                     </motion.div>
                 ))}
             </div>
 
-            <Card>
-                <CardHeader>
-                    <CardTitle>Recent Users</CardTitle>
-                    <CardDescription>Latest signups and their current system status.</CardDescription>
-                </CardHeader>
-                <CardContent>
+            <section className="space-y-4">
+                <div>
+                    <h2 className="text-lg font-semibold">Recent Users</h2>
+                    <p className="text-sm text-muted-foreground">Latest signups and their current system status.</p>
+                </div>
+                <div className="border-y border-border overflow-x-auto">
                     <Table>
                         <TableHeader>
                             <TableRow className="bg-muted/30">
@@ -138,8 +129,8 @@ export default function AdminOverview() {
                             )}
                         </TableBody>
                     </Table>
-                </CardContent>
-            </Card>
+                </div>
+            </section>
         </div>
     )
 }

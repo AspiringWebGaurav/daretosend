@@ -1,54 +1,33 @@
 # DareToSend
 
-DareToSend is a modern, anonymous messaging platform designed for secure, moderated, and scalable communication.
+DareToSend is a modern, moderation-first anonymous feedback platform built with **Next.js 16 (App Router)**, **Firebase Auth & Cloud Firestore**, and **Cloudflare Workers (`@opennextjs/cloudflare`)**.
 
-## System Overview
-DareToSend is built on a robust architecture prioritizing security, performance, and a premium user experience. The application leverages Next.js 16 (App Router) for the frontend, React Server Components for performance, and Firebase/Firestore for real-time databasing and authentication. The architecture strictly separates public client logic from secure server operations, ensuring data integrity and user privacy.
+## Quick Links (Local Brain & Docs)
+- **[GEMINI.md](./GEMINI.md)** — Persistent project directives, UI invariants, security rules, and AI/dev brain
+- **[docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)** — Request flow diagram, repository directory map, and auth isolation model
+- **[docs/DEV_NOTES.md](./docs/DEV_NOTES.md)** — Common commands, env var names, stack notes, and invariants
+- **[docs/CLOUDFLARE_CHECKLIST.md](./docs/CLOUDFLARE_CHECKLIST.md)** — Cloudflare Workers deployment, Managed Challenge rule, and IG UTM/fbclid Cache Rule
 
-## Role Model
-The platform operates on a hierarchical Role-Based Access Control (RBAC) model:
-- **Anonymous Users**: Can send messages and view public profiles.
-- **Registered Users**: Can receive messages, manage their inbox, configure their profile, and report abusive content.
-- **Administrators**: Have access to the secure admin dashboard to moderate content, manage users, configure system settings, and oversee platform health.
+## Local Development
+```bash
+npm install
+npm run dev      # http://localhost:3000 (next dev --webpack)
+npm run build    # Production build (32/32 routes)
+```
 
-## Moderation Philosophy
-DareToSend employs a proactive, multi-layered moderation philosophy to maintain a safe environment. We utilize automated scanning combined with human oversight to review flagged messages. Our moderation tools are built directly into the administrative suite, empowering community managers to act swiftly on violations of our Acceptable Use Policy without compromising the overall platform performance.
+## Architecture Highlights
+- **Edge-to-Edge Responsive UI:** Full-webpage flat layouts (`320px`–`1920px+`), zero desktop-only blockers, slide-out mobile/tablet drawer, and global **JetBrains Mono** (`tabular-nums`) typography.
+- **Isolated Public Auth:** Visitors on `/[username]` authenticate through an isolated `feedbackAuth` Firebase context (`feedback_session` cookie) without overwriting the host's main session.
+- **Bot Defense & Quota Safety:** Cloudflare **Managed Challenge** at the edge (zero duplicate client Turnstile) + zero-DB `botGuard.ts` (honeypot silent drop, scraper UA block, same-origin check) + zero-extra-read daily quota returned directly from Firestore transactions.
+- **Edge Caching:** `public/_headers` + `next.config.ts` immutable static asset caching and cached `200`/`404` responses on `GET /api/users/check/[username]`.
 
-## Rate Limit Model
-To ensure platform stability and prevent abuse, a comprehensive rate limiting model is enforced at the edge/middleware layer across all critical API endpoints.
-- Message Submission: Strictly limited per IP/Session to prevent spam.
-- Authentication Attempts: Throttled to mitigate brute-force attacks.
-- Search API: Protected against excessive queries.
-All rate limits return standard HTTP 429 Too Many Requests responses with appropriate headers.
+## Deployment (Cloudflare Workers)
+1. Configure your 10 required variables/secrets from `.env.cloudflare` (see [docs/CLOUDFLARE_CHECKLIST.md](./docs/CLOUDFLARE_CHECKLIST.md)):
+   - Server secrets: `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`
+   - Public vars: `NEXT_PUBLIC_FIREBASE_API_KEY`, `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`, `NEXT_PUBLIC_FIREBASE_PROJECT_ID`, `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET`, `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`, `NEXT_PUBLIC_FIREBASE_APP_ID`, `NEXT_PUBLIC_SITE_URL`
+2. Smoke-test locally: `npm run preview:cf`
+3. Deploy: `npm run deploy:cf`
+4. Enable the **Managed Challenge** and **Cache Public Profile Links** rules listed in [docs/CLOUDFLARE_CHECKLIST.md](./docs/CLOUDFLARE_CHECKLIST.md).
 
-## Admin Governance
-The administrative features are strictly gated and monitored. Every administrative action (e.g., deleting a message, banning a user, modifying system settings) is recorded in immutable, server-side audit logs. Admin access is verified continuously via secure, HTTP-only session cookies and robust server-side role validation.
-
-## Deployment Guide
-
-### Firebase Setup
-1. Create a new independent project in the [Firebase Console](https://console.firebase.google.com/).
-2. Enable Firestore Database with production rules (refer to `/firestore.rules`).
-3. Set up Firebase Authentication (Google, Email/Password, or Anonymous).
-4. For the Admin SDK, navigate to Project Settings > Service Accounts and generate a new private key.
-
-### Vercel Setup
-1. Fork this repository or connect your GitHub account to Vercel.
-2. Import the project into Vercel.
-3. Configure the following Environment Variables in the Vercel project settings (refer to `.env.local.example` if applicable):
-   - `NEXT_PUBLIC_FIREBASE_API_KEY`
-   - `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`
-   - `NEXT_PUBLIC_FIREBASE_PROJECT_ID`
-   - `FIREBASE_ADMIN_PRIVATE_KEY` (Important: Keep this secure!)
-   - `FIREBASE_ADMIN_CLIENT_EMAIL`
-4. Deploy the application.
-
-## License Summary
-DareToSend is released under the **DareToSend Community License v1.0**.
-
-This is a Source-Available Commercial License.
-You are permitted to self-host the software for personal or internal use, and create public forks.
-You are strictly prohibited from reselling the software, offering it as a SaaS to third parties, removing branding, or commercial monetization.
-The licensor is not responsible for your infrastructure or cloud costs. A full liability disclaimer applies.
-
-For complete terms, please refer to the `LICENSE` file in this repository.
+## License
+DareToSend is released under the **DareToSend Community License v1.0** (source-available, non-commercial). See [LICENSE](./LICENSE) for full terms.

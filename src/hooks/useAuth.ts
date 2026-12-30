@@ -100,9 +100,9 @@ export function useAuth(): AuthState {
                 localStorage.setItem("dts_session_start", Date.now().toString());
             }
 
-            // Force-refresh to get latest custom claims
+            // Use cached JWT claims (avoids forcing a Google network round-trip on every mount/click)
             try {
-                const idTokenResult = await firebaseUser.getIdTokenResult(true);
+                const idTokenResult = await firebaseUser.getIdTokenResult(false);
                 const role = (idTokenResult.claims.role as Role) ?? "user";
 
                 const newState = { user: firebaseUser, role, loading: false };

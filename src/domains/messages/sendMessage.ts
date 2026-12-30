@@ -2,7 +2,7 @@ import { adminDb } from "@/lib/firebase/admin";
 import { FieldValue } from "firebase-admin/firestore";
 import { COLLECTIONS } from "@/lib/constants";
 import { runModerationPipeline } from "@/domains/moderation/pipeline";
-import { incrementCounter, RateLimitError } from "@/domains/rateLimit/incrementCounter";
+import { incrementCounter, RateLimitError, type RateLimitQuota } from "@/domains/rateLimit/incrementCounter";
 import { getSystemConfig } from "@/domains/admin/getSystemConfig";
 import type { IdentityMode, MessageDoc, ModerationFailReason } from "@/types/message";
 
@@ -16,7 +16,7 @@ export interface SendMessageParams {
 }
 
 export type SendMessageResult =
-    | { outcome: "delivered"; messageId: string; warning?: string }
+    | { outcome: "delivered"; messageId: string; warning?: string; quota?: RateLimitQuota | null }
     | { outcome: "shadow_dropped" }
     | { outcome: "rejected"; reason: string };
 
@@ -56,8 +56,9 @@ export async function sendMessage(
     }
 
     // Rate limit check
+    let quota: RateLimitQuota | null = null;
     try {
-        await incrementCounter(senderId, config.rateLimitPerDay);
+        quota = await incrementCounter(senderId, config.rateLimitPerDay);
     } catch (e) {
         if (e instanceof RateLimitError) {
             return { outcome: "rejected", reason: "rate_limit" };
@@ -112,5 +113,5 @@ export async function sendMessage(
     });
     await batch.commit();
 
-    return { outcome: "delivered", messageId, warning };
+    return { outcome: "delivered", messageId, warning, quota };
 }

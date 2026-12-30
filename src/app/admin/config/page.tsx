@@ -1,9 +1,8 @@
 "use client"
 import * as React from "react"
 import { motion } from "framer-motion"
-import { Loader2 } from "lucide-react"
+import { DtsInlineLoader, DtsPageLoader } from "@/components/ui/DtsLoader"
 
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Button } from "@/components/ui/button"
@@ -65,93 +64,85 @@ export default function AdminConfigPage() {
     }
 
     if (loading) {
-        return (
-            <div className="flex items-center justify-center h-[60vh]">
-                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-            </div>
-        )
+        return <DtsPageLoader />
     }
 
     return (
-        <div className="space-y-8 max-w-4xl mx-auto">
+        <div className="w-full space-y-6 sm:space-y-8">
             <div>
-                <h1 className="text-3xl font-bold tracking-tight">System Configuration</h1>
+                <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">System Configuration</h1>
                 <p className="text-muted-foreground mt-2">Manage instance-wide settings and moderation toggles (Super Admin only).</p>
             </div>
 
-            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Rate Limiting & Security</CardTitle>
-                        <CardDescription>Control how often users can perform actions to prevent abuse.</CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-6">
-                        <div className="space-y-2">
-                            <Label htmlFor="rate-limit">Messages Rate Limit (per user per day)</Label>
-                            <Input
-                                id="rate-limit"
-                                type="number"
-                                value={config?.rateLimitPerDay ?? 20}
-                                onChange={(e) => setConfig(prev => prev ? { ...prev, rateLimitPerDay: parseInt(e.target.value) || 20 } : prev)}
-                            />
+            <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="border-t border-border pt-6 space-y-6">
+                <div>
+                    <h2 className="text-lg font-semibold">Rate Limiting & Security</h2>
+                    <p className="text-sm text-muted-foreground">Control how often users can perform actions to prevent abuse.</p>
+                </div>
+                <div className="space-y-6">
+                    <div className="space-y-2 max-w-md">
+                        <Label htmlFor="rate-limit">Messages Rate Limit (per user per day)</Label>
+                        <Input
+                            id="rate-limit"
+                            type="number"
+                            value={config?.rateLimitPerDay ?? 20}
+                            onChange={(e) => setConfig(prev => prev ? { ...prev, rateLimitPerDay: parseInt(e.target.value) || 20 } : prev)}
+                        />
+                    </div>
+                    <div className="flex items-center justify-between gap-4 pt-4 border-t border-border/60">
+                        <div className="flex flex-col space-y-1">
+                            <Label htmlFor="maintenance" className="text-base">Maintenance Mode</Label>
+                            <span className="text-sm text-muted-foreground">Disable all message sending platform-wide.</span>
                         </div>
-                        <div className="flex items-center justify-between space-x-2 pt-4 border-t">
-                            <div className="flex flex-col space-y-1">
-                                <Label htmlFor="maintenance" className="text-base">Maintenance Mode</Label>
-                                <span className="text-sm text-muted-foreground">Disable all message sending platform-wide.</span>
-                            </div>
-                            <Switch
-                                id="maintenance"
-                                checked={config?.maintenanceMode ?? false}
-                                onCheckedChange={(checked) => setConfig(prev => prev ? { ...prev, maintenanceMode: checked } : prev)}
-                            />
-                        </div>
-                    </CardContent>
-                </Card>
-            </motion.div>
+                        <Switch
+                            id="maintenance"
+                            checked={config?.maintenanceMode ?? false}
+                            onCheckedChange={(checked) => setConfig(prev => prev ? { ...prev, maintenanceMode: checked } : prev)}
+                        />
+                    </div>
+                </div>
+            </motion.section>
 
-            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Moderation Pipeline</CardTitle>
-                        <CardDescription>Configure content moderation settings.</CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-6">
-                        <div className="flex items-center justify-between space-x-2">
-                            <div className="flex flex-col space-y-1">
-                                <Label htmlFor="moderation" className="text-base">Content Moderation</Label>
-                                <span className="text-sm text-muted-foreground">Enable keyword filtering and content review.</span>
-                            </div>
-                            <Switch
-                                id="moderation"
-                                checked={config?.moderationEnabled ?? true}
-                                onCheckedChange={(checked) => setConfig(prev => prev ? { ...prev, moderationEnabled: checked } : prev)}
-                            />
+            <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="border-t border-border pt-6 space-y-6">
+                <div>
+                    <h2 className="text-lg font-semibold">Moderation Pipeline</h2>
+                    <p className="text-sm text-muted-foreground">Configure content moderation settings.</p>
+                </div>
+                <div className="space-y-6">
+                    <div className="flex items-center justify-between gap-4">
+                        <div className="flex flex-col space-y-1">
+                            <Label htmlFor="moderation" className="text-base">Content Moderation</Label>
+                            <span className="text-sm text-muted-foreground">Enable keyword filtering and content review.</span>
                         </div>
-                        <div className="flex items-center justify-between space-x-2 pt-4 border-t">
-                            <div className="flex flex-col space-y-1">
-                                <Label htmlFor="ai-mod" className="text-base">AI Moderation</Label>
-                                <span className="text-sm text-muted-foreground">Use AI to analyze messages for harmful content.</span>
-                            </div>
-                            <Switch
-                                id="ai-mod"
-                                checked={config?.aiModerationEnabled ?? false}
-                                onCheckedChange={(checked) => setConfig(prev => prev ? { ...prev, aiModerationEnabled: checked } : prev)}
-                            />
+                        <Switch
+                            id="moderation"
+                            checked={config?.moderationEnabled ?? true}
+                            onCheckedChange={(checked) => setConfig(prev => prev ? { ...prev, moderationEnabled: checked } : prev)}
+                        />
+                    </div>
+                    <div className="flex items-center justify-between gap-4 pt-4 border-t border-border/60">
+                        <div className="flex flex-col space-y-1">
+                            <Label htmlFor="ai-mod" className="text-base">AI Moderation</Label>
+                            <span className="text-sm text-muted-foreground">Use AI to analyze messages for harmful content.</span>
                         </div>
-                    </CardContent>
-                    <CardFooter className="border-t bg-muted/20 px-6 py-4 flex items-center justify-end gap-3">
-                        {saved && <span className="text-sm text-green-600 font-medium">✓ Saved</span>}
-                        <Button onClick={handleSave} disabled={isSaving}>
-                            {isSaving ? (
-                                <><Loader2 className="h-4 w-4 animate-spin mr-2" /> Saving...</>
-                            ) : (
-                                "Save Settings"
-                            )}
-                        </Button>
-                    </CardFooter>
-                </Card>
-            </motion.div>
+                        <Switch
+                            id="ai-mod"
+                            checked={config?.aiModerationEnabled ?? false}
+                            onCheckedChange={(checked) => setConfig(prev => prev ? { ...prev, aiModerationEnabled: checked } : prev)}
+                        />
+                    </div>
+                </div>
+                <div className="border-t border-border pt-5 flex flex-wrap items-center justify-end gap-3">
+                    {saved && <span className="text-sm text-green-600 font-medium">✓ Saved</span>}
+                    <Button onClick={handleSave} disabled={isSaving}>
+                        {isSaving ? (
+                            <><DtsInlineLoader size={16} className="mr-2" /> Saving...</>
+                        ) : (
+                            "Save Settings"
+                        )}
+                    </Button>
+                </div>
+            </motion.section>
         </div>
     )
 }

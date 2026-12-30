@@ -3,7 +3,9 @@ import * as React from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { useParams } from "next/navigation"
 import { Button } from "@/components/ui/button"
-import { Loader2, CheckCircle2, AlertTriangle, Send, Clock, User, ShieldAlert, Sparkles, LogOut, Copy, Pencil } from "lucide-react"
+import { CheckCircle2, AlertTriangle, Send, Clock, User, ShieldAlert, Sparkles, LogOut, Copy, Pencil } from "lucide-react"
+import { DtsLogo } from "@/components/ui/DtsLogo"
+import { DtsInlineLoader, DtsPageLoader } from "@/components/ui/DtsLoader"
 import Link from "next/link"
 import { formatDistanceToNow } from "date-fns"
 import { useAuth } from "@/hooks/useAuth"
@@ -25,13 +27,32 @@ export default function PublicProfilePage() {
 
     const textareaRef = React.useRef<HTMLTextAreaElement>(null)
     const composerRef = React.useRef<HTMLDivElement>(null)
-    const skipResize = React.useRef(false)
     const [copiedId, setCopiedId] = React.useState<string | null>(null)
 
     const [message, setMessage] = React.useState("")
     const [isSubmitting, setIsSubmitting] = React.useState(false)
+    const [honeypot, setHoneypot] = React.useState("")
     const [isIncognito, setIsIncognito] = React.useState(true)
     const [sent, setSent] = React.useState(false) // temporary success state for animation
+    const [sentOverlayOpen, setSentOverlayOpen] = React.useState(false)
+    const [cooldownSeconds, setCooldownSeconds] = React.useState(0)
+    const [cooldownDuration, setCooldownDuration] = React.useState(15)
+    const [sendStreak, setSendStreak] = React.useState(0)
+    const [sentMode, setSentMode] = React.useState<'anonymous' | 'username'>('anonymous')
+
+    // Escalating cooldown schedule: 1st send -> 15s, 2nd -> 30s, 3rd -> 60s, 4th -> 120s, 5th+ -> 300s
+    const COOLDOWN_STEPS = [15, 30, 60, 120, 300]
+    const STREAK_RESET_MS = 10 * 60 * 1000 // Reset streak after 10 minutes idle
+
+    const formatCooldown = (secs: number) => {
+        if (secs < 60) return `${secs}s`
+        const m = Math.floor(secs / 60)
+        const s = secs % 60
+        return s > 0 ? `${m}m ${s}s` : `${m}m`
+    }
+    const [quota, setQuota] = React.useState<{ remaining: number; limit: number } | null>(null)
+    const [rateLimited, setRateLimited] = React.useState(false)
+    const [sessionExpired, setSessionExpired] = React.useState(false)
     const [error, setError] = React.useState<string | null>(null)
     const [moderationWarning, setModerationWarning] = React.useState<string | null>(null)
     const [profileExists, setProfileExists] = React.useState<boolean | null>(null)
@@ -65,18 +86,6 @@ export default function PublicProfilePage() {
 
     const maxLength = 1000
 
-    // Auto-resize textarea on content change (skipped during Edit & Resend scroll)
-    React.useEffect(() => {
-        if (skipResize.current) {
-            skipResize.current = false
-            return
-        }
-        if (textareaRef.current) {
-            textareaRef.current.style.height = "auto";
-            textareaRef.current.style.height = `${Math.max(120, textareaRef.current.scrollHeight)}px`;
-        }
-    }, [message])
-
     // Load draft on mount
     React.useEffect(() => {
         setIsMounted(true)
@@ -89,6 +98,56 @@ export default function PublicProfilePage() {
             console.error("Failed to load draft from local storage", e)
         }
     }, [username])
+
+    // Restore active escalating cooldown & send streak from localStorage on mount/refresh
+    React.useEffect(() => {
+        try {
+            const raw = localStorage.getItem(`dts_cooldown_${username}`)
+            if (!raw) return
+            // Backward compatible: support legacy numeric timestamp or new JSON object
+            if (raw.startsWith("{")) {
+                const parsed = JSON.parse(raw) as { until?: number; duration?: number; count?: number; lastSendAt?: number }
+                const isStreakExpired = parsed.lastSendAt && (Date.now() - parsed.lastSendAt > STREAK_RESET_MS)
+                if (isStreakExpired) {
+                    localStorage.removeItem(`dts_cooldown_${username}`)
+                    setSendStreak(0)
+                    return
+                }
+                if (typeof parsed.count === "number") setSendStreak(parsed.count)
+                if (typeof parsed.duration === "number" && parsed.duration > 0) setCooldownDuration(parsed.duration)
+                if (typeof parsed.until === "number") {
+                    const remaining = Math.ceil((parsed.until - Date.now()) / 1000)
+                    if (remaining > 0) setCooldownSeconds(remaining)
+                }
+            } else {
+                const until = Number(raw)
+                const remaining = Math.ceil((until - Date.now()) / 1000)
+                if (remaining > 0) {
+                    setCooldownDuration(15)
+                    setCooldownSeconds(remaining)
+                } else {
+                    localStorage.removeItem(`dts_cooldown_${username}`)
+                }
+            }
+        } catch { }
+    }, [username, STREAK_RESET_MS])
+
+    // Tick down the escalating cooldown timer cleanly
+    React.useEffect(() => {
+        if (cooldownSeconds <= 0) return
+        const timer = setTimeout(() => {
+            setCooldownSeconds((prev) => {
+                const next = prev - 1
+                if (next <= 0) {
+                    setSent(false)
+                    setSentOverlayOpen(false)
+                    return 0
+                }
+                return next
+            })
+        }, 1000)
+        return () => clearTimeout(timer)
+    }, [cooldownSeconds])
 
     // Persist draft to localStorage on every change
     React.useEffect(() => {
@@ -127,13 +186,16 @@ export default function PublicProfilePage() {
         fetchHistory()
     }, [fetchHistory])
 
-    // Check if username exists
+    // Check if username exists (with cancellation guard for rapid route changes)
     React.useEffect(() => {
+        let cancelled = false
         async function checkProfile() {
             try {
                 const res = await fetch(`/api/users/check/${encodeURIComponent(username)}`)
+                if (cancelled) return
                 if (res.ok) {
                     const data = await res.json()
+                    if (cancelled) return
                     setProfileExists(true)
                     if (data.data?.displayName) {
                         setProfileDisplayName(data.data.displayName)
@@ -142,12 +204,15 @@ export default function PublicProfilePage() {
                     setProfileExists(false)
                 }
             } catch {
-                setProfileExists(false)
+                if (!cancelled) setProfileExists(false)
             } finally {
-                setChecking(false)
+                if (!cancelled) setChecking(false)
             }
         }
         checkProfile()
+        return () => {
+            cancelled = true
+        }
     }, [username])
 
     // Auto-restore feedback session from Firebase Auth + sessionStorage on refresh
@@ -221,6 +286,7 @@ export default function PublicProfilePage() {
             }
 
             setFeedbackAuthActive(true)
+            setSessionExpired(false)
             setShowAuthModal(false)
             sessionStorage.setItem(`daretosend_feedback_auth_${username}`, 'true')
 
@@ -240,16 +306,18 @@ export default function PublicProfilePage() {
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
-        if (!message.trim() || message.length > maxLength) return
+        if (!message.trim() || message.length > maxLength || cooldownSeconds > 0 || rateLimited) return
 
-        // Explicit logic for Login-to-Send barrier using Isolated Session
-        if (!feedbackAuthActive) {
+        // Strict policy: Incognito sends NEVER force login.
+        // Only Named sends require an authenticated session.
+        if (!isIncognito && !feedbackAuthActive) {
             setShowAuthModal(true)
             return
         }
 
         setIsSubmitting(true)
         setError(null)
+        setSessionExpired(false)
 
         try {
             const mode = isIncognito ? "anonymous" : "username"
@@ -264,10 +332,23 @@ export default function PublicProfilePage() {
                     content: message.trim(),
                     identityMode: mode,
                     displayName: null,
+                    website: honeypot,
                 })
             })
             const data = await res.json()
             if (!res.ok) {
+                if (res.status === 429) {
+                    setRateLimited(true)
+                    setError(null)
+                    return
+                }
+                if (res.status === 401) {
+                    setSessionExpired(true)
+                    setFeedbackAuthActive(false)
+                    sessionStorage.removeItem(`daretosend_feedback_auth_${username}`)
+                    setError(null)
+                    return
+                }
                 if (res.status === 400 && data.error?.includes("receiverId")) {
                     setProfileExists(false)
                     return
@@ -276,21 +357,54 @@ export default function PublicProfilePage() {
                 return
             }
 
-            // Success — refetch history from Firestore
+            // Success — update quota & refetch history from Firestore
+            if (data.data?.quota) {
+                setQuota({
+                    remaining: data.data.quota.remaining,
+                    limit: data.data.quota.limit,
+                })
+                setRateLimited(data.data.quota.remaining <= 0)
+            }
             fetchHistory()
+            // Escalate cooldown dynamically on repeated sends (resets after 10 min idle)
+            let prevCount = 0
+            try {
+                const raw = localStorage.getItem(`dts_cooldown_${username}`)
+                if (raw?.startsWith("{")) {
+                    const parsed = JSON.parse(raw) as { count?: number; lastSendAt?: number }
+                    const isExpired = parsed.lastSendAt && (Date.now() - parsed.lastSendAt > STREAK_RESET_MS)
+                    if (!isExpired && typeof parsed.count === "number") {
+                        prevCount = parsed.count
+                    }
+                }
+            } catch { }
+            const nextCount = prevCount + 1
+            const nextDuration = COOLDOWN_STEPS[Math.min(nextCount - 1, COOLDOWN_STEPS.length - 1)]
+
+            setSendStreak(nextCount)
+            setCooldownDuration(nextDuration)
+            setSentMode(mode)
             setSent(true)
+            setSentOverlayOpen(true)
+            setCooldownSeconds(nextDuration)
             setMessage("")
+            try {
+                localStorage.setItem(
+                    `dts_cooldown_${username}`,
+                    JSON.stringify({
+                        until: Date.now() + nextDuration * 1000,
+                        duration: nextDuration,
+                        count: nextCount,
+                        lastSendAt: Date.now(),
+                    })
+                )
+            } catch { }
 
             // Show moderation warning if any
             if (data.data?.warning) {
                 setModerationWarning(data.data.warning)
                 setTimeout(() => setModerationWarning(null), 8000)
             }
-
-            // Auto revert success animation after 3s
-            setTimeout(() => {
-                setSent(false)
-            }, 3000)
 
         } catch {
             setError("Something went wrong. Please check your connection and try again.")
@@ -300,43 +414,78 @@ export default function PublicProfilePage() {
     }
 
     if (checking) {
-        return (
-            <div className="min-h-screen flex items-center justify-center bg-background">
-                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-            </div>
-        )
+        return <DtsPageLoader className="min-h-dvh bg-background" size="lg" />
     }
 
     if (profileExists === false) {
         return (
-            <div className="min-h-screen flex items-center justify-center bg-background p-6">
-                <motion.div
-                    initial={{ opacity: 0, scale: 0.95, y: 20 }}
-                    animate={{ opacity: 1, scale: 1, y: 0 }}
-                    transition={{ type: "spring", damping: 20, stiffness: 100 }}
-                    className="w-full max-w-lg text-center bg-card border border-border rounded-3xl p-12 shadow-2xl relative overflow-hidden"
-                >
-                    <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-destructive/50 to-destructive" />
-                    <div className="mx-auto h-24 w-24 rounded-full bg-destructive/10 border border-destructive/20 flex items-center justify-center mb-6">
-                        <AlertTriangle className="h-10 w-10 text-destructive" />
-                    </div>
-                    <h1 className="text-3xl font-extrabold mb-3 text-foreground tracking-tight">User Not Found</h1>
-                    <p className="text-muted-foreground mb-10 text-lg">The profile @{username} does not exist or has been removed.</p>
-                    <Link href="/">
-                        <Button size="lg" className="rounded-full px-8 text-base shadow-md hover:shadow-lg transition-all">
-                            Create Your Own Link
+            <div className="min-h-dvh flex flex-col bg-background text-foreground selection:bg-primary selection:text-primary-foreground overflow-x-clip">
+                {/* Top Navbar */}
+                <header className="h-16 sm:h-20 w-full px-4 sm:px-6 lg:px-10 xl:px-12 flex items-center justify-between border-b border-border/60 shrink-0">
+                    <Link href="/" className="flex items-center gap-2 font-bold tracking-tight text-lg sm:text-xl text-foreground hover:opacity-80 transition-opacity">
+                        <DtsLogo size={32} variant="tile" />
+                        DareToSend
+                    </Link>
+                    <Link href="/login">
+                        <Button variant="secondary" size="sm" className="rounded-full px-5 font-semibold">
+                            Sign in
                         </Button>
                     </Link>
-                </motion.div>
+                </header>
+
+                {/* Open full-page content */}
+                <main className="flex-1 flex flex-col items-center justify-center px-4 sm:px-6 py-16 sm:py-24 relative">
+                    <motion.div
+                        initial={{ opacity: 0, y: 16 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.45, ease: "easeOut" }}
+                        className="relative z-10 w-full max-w-xl text-center space-y-6"
+                    >
+                        <div className="space-y-3">
+                            <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-foreground">
+                                User Not Found
+                            </h1>
+                            <p className="text-base sm:text-lg text-muted-foreground max-w-md mx-auto leading-relaxed break-words">
+                                The profile <span className="font-semibold text-foreground">@{username}</span> does not exist or has been removed.
+                            </p>
+                        </div>
+                        <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-4">
+                            <Link href="/" className="w-full sm:w-auto">
+                                <Button size="lg" className="w-full sm:w-auto rounded-full px-8 h-12 text-base font-semibold">
+                                    Create Your Own Link
+                                </Button>
+                            </Link>
+                            <Link href="/login" className="w-full sm:w-auto">
+                                <Button variant="outline" size="lg" className="w-full sm:w-auto rounded-full px-8 h-12 text-base font-medium">
+                                    Go to Login
+                                </Button>
+                            </Link>
+                        </div>
+                    </motion.div>
+                </main>
+
+                {/* Minimal Footer */}
+                <footer className="border-t border-border/60 py-6 px-4 sm:px-6 lg:px-10 xl:px-12 mt-auto">
+                    <div className="w-full flex flex-col sm:flex-row items-center justify-between gap-3 text-xs font-medium text-muted-foreground">
+                        <span>© {new Date().getFullYear()} DareToSend.</span>
+                        <div className="flex flex-wrap justify-center gap-4">
+                            <Link href="/" className="hover:text-foreground transition-colors">Home</Link>
+                            <Link href="/legal/terms" className="hover:text-foreground transition-colors">Terms</Link>
+                            <Link href="/legal/privacy" className="hover:text-foreground transition-colors">Privacy</Link>
+                        </div>
+                    </div>
+                </footer>
             </div>
         )
     }
 
     return (
-        <div className="h-screen bg-background text-foreground selection:bg-primary selection:text-primary-foreground relative overflow-hidden flex flex-col">
-            {/* Desktop ambient background elements */}
-            <div className="absolute top-[-20%] left-[-10%] w-[50%] h-[50%] bg-primary/10 rounded-full blur-[120px] pointer-events-none opacity-50 mix-blend-screen" />
-            <div className="absolute bottom-[-20%] right-[-10%] w-[50%] h-[50%] bg-purple-600/5 rounded-full blur-[120px] pointer-events-none opacity-40 mix-blend-screen" />
+        <div className="min-h-dvh lg:h-dvh bg-background text-foreground selection:bg-primary selection:text-primary-foreground relative overflow-x-clip lg:overflow-hidden flex flex-col">
+            {/* Ambient background elements (clipped so they never add scroll height) */}
+            <div className="fixed inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
+                <div className="absolute top-[-20%] left-[-10%] w-[50%] h-[50%] bg-primary/10 rounded-full blur-[120px] opacity-50 mix-blend-screen" />
+                <div className="absolute bottom-[-20%] right-[-10%] w-[50%] h-[50%] bg-purple-600/5 rounded-full blur-[120px] opacity-40 mix-blend-screen" />
+            </div>
 
             {/* Isolated Feedback Auth Modal */}
             <AnimatePresence>
@@ -351,10 +500,8 @@ export default function PublicProfilePage() {
                             initial={{ scale: 0.95, opacity: 0, y: 20 }}
                             animate={{ scale: 1, opacity: 1, y: 0 }}
                             exit={{ scale: 0.95, opacity: 0, y: 20 }}
-                            className="w-full max-w-md bg-card border border-border/50 shadow-2xl rounded-3xl p-8 relative overflow-hidden ring-1 ring-border/20"
+                            className="w-full max-w-md bg-card border border-border/50 shadow-2xl rounded-3xl p-6 sm:p-8 relative overflow-hidden ring-1 ring-border/20 max-h-[90dvh] overflow-y-auto"
                         >
-                            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-primary to-purple-500" />
-
                             <h2 className="text-2xl font-bold mb-2">Login to Send</h2>
                             <p className="text-muted-foreground mb-8 leading-relaxed">
                                 To prevent abuse, you must be logged in to send messages.
@@ -375,7 +522,7 @@ export default function PublicProfilePage() {
                                         disabled={isAuthLoading}
                                         className="w-full h-12 rounded-xl font-medium text-base shadow-md group relative overflow-hidden"
                                     >
-                                        {isAuthLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : (
+                                        {isAuthLoading ? <DtsInlineLoader size={20} /> : (
                                             <>
                                                 <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300 ease-out" />
                                                 Continue as {feedbackUser.email || feedbackUser.displayName}
@@ -397,7 +544,7 @@ export default function PublicProfilePage() {
                                     disabled={isAuthLoading}
                                     className="w-full h-12 rounded-xl font-medium text-base shadow-md hover:shadow-lg transition-all"
                                 >
-                                    {isAuthLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : "Sign in with Google"}
+                                    {isAuthLoading ? <DtsInlineLoader size={20} /> : "Sign in with Google"}
                                 </Button>
                             )}
 
@@ -417,10 +564,110 @@ export default function PublicProfilePage() {
                 )}
             </AnimatePresence>
 
+            {/* Full-Screen Centered Post-Send 15s Cooldown Overlay */}
+            <AnimatePresence>
+                {sentOverlayOpen && (
+                    <motion.div
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        transition={{ duration: 0.25 }}
+                        className="fixed inset-0 z-[90] flex flex-col items-center justify-center bg-background/90 backdrop-blur-md px-6 text-center"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-live="polite"
+                        aria-label="Message sent confirmation"
+                    >
+                        <motion.div
+                            initial={{ opacity: 0, scale: 0.92, y: 12 }}
+                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                            exit={{ opacity: 0, scale: 0.95, y: -8 }}
+                            transition={{ type: "spring", stiffness: 300, damping: 26 }}
+                            className="w-full max-w-md flex flex-col items-center space-y-6"
+                        >
+                            {/* Animated Check Circle */}
+                            <motion.div
+                                initial={{ scale: 0.6, opacity: 0 }}
+                                animate={{ scale: 1, opacity: 1 }}
+                                transition={{ type: "spring", stiffness: 340, damping: 20, delay: 0.05 }}
+                                className="h-20 w-20 rounded-full bg-green-500/10 border border-green-500/30 flex items-center justify-center"
+                            >
+                                <svg
+                                    viewBox="0 0 24 24"
+                                    className="h-10 w-10 text-green-600 dark:text-green-400"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="2.5"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    aria-hidden="true"
+                                >
+                                    <motion.path
+                                        d="M5 13l4 4L19 7"
+                                        initial={{ pathLength: 0 }}
+                                        animate={{ pathLength: 1 }}
+                                        transition={{ duration: 0.45, delay: 0.15, ease: "easeOut" }}
+                                    />
+                                </svg>
+                            </motion.div>
+
+                            <div className="space-y-2">
+                                <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-foreground">
+                                    Message Sent
+                                </h2>
+                                <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
+                                    Delivered {sentMode === 'anonymous' ? 'anonymously' : 'publicly'} to{" "}
+                                    <span className="font-semibold text-foreground">
+                                        {profileDisplayName || `@${username}`}
+                                    </span>
+                                </p>
+                                {quota && (
+                                    <p className="text-xs font-mono text-muted-foreground pt-1">
+                                        {quota.remaining} / {quota.limit} sends remaining today
+                                    </p>
+                                )}
+                            </div>
+
+                            {/* Dynamic Escalating Cooldown Progress Bar */}
+                            <div className="w-full space-y-2.5 pt-2">
+                                <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
+                                    <motion.div
+                                        className="h-full bg-foreground rounded-full origin-left"
+                                        initial={{ scaleX: 1 }}
+                                        animate={{ scaleX: cooldownDuration > 0 ? cooldownSeconds / cooldownDuration : 0 }}
+                                        transition={{ duration: 0.85, ease: "linear" }}
+                                    />
+                                </div>
+                                <p className="text-xs sm:text-sm font-mono text-muted-foreground tabular-nums">
+                                    {cooldownSeconds > 0
+                                        ? `Next send unlocked in ${formatCooldown(cooldownSeconds)}`
+                                        : "Ready to send another message"}
+                                </p>
+                                {sendStreak > 1 && cooldownSeconds > 0 && (
+                                    <p className="text-[11px] font-mono text-muted-foreground/70">
+                                        Cooldown increased to {formatCooldown(cooldownDuration)} to prevent spam
+                                    </p>
+                                )}
+                            </div>
+
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="lg"
+                                onClick={() => setSentOverlayOpen(false)}
+                                className="rounded-full px-8 h-11 font-semibold mt-2"
+                            >
+                                {cooldownSeconds > 0 ? "Close" : "Send another"}
+                            </Button>
+                        </motion.div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
+
             {/* Top Navbar */}
-            <header className="h-20 w-full max-w-7xl mx-auto px-6 flex items-center justify-between shrink-0 relative z-10 border-b border-border/40">
-                <Link href="/" className="flex items-center gap-2 font-bold tracking-tight text-xl text-foreground hover:opacity-80 transition-opacity">
-                    <div className="h-8 w-8 rounded-lg bg-primary text-primary-foreground flex items-center justify-center text-sm shadow-sm border border-primary/20">D</div>
+            <header className="h-14 sm:h-16 w-full px-4 sm:px-6 lg:px-10 xl:px-12 flex items-center justify-between shrink-0 relative z-10 border-b border-border/50">
+                <Link href="/" className="flex items-center gap-2 font-bold tracking-tight text-base sm:text-lg text-foreground hover:opacity-80 transition-opacity">
+                    <DtsLogo size={30} variant="tile" />
                     DareToSend
                 </Link>
                 <div className="flex items-center gap-4 md:gap-6">
@@ -456,29 +703,29 @@ export default function PublicProfilePage() {
             </header>
 
             {/* Middle Content 60/40 Split */}
-            <main className="flex-1 w-full max-w-7xl mx-auto px-6 py-8 relative z-10 min-h-0">
-                <div className="grid lg:grid-cols-[60fr_40fr] gap-12 lg:gap-16 items-start h-full">
+            <main className="flex-1 w-full px-4 sm:px-6 lg:px-10 xl:px-12 py-4 sm:py-6 relative z-10 lg:min-h-0">
+                <div className="grid grid-cols-1 lg:grid-cols-[60fr_40fr] gap-8 lg:gap-12 items-stretch lg:h-full">
 
                     {/* Left Column (60%): Composer */}
                     <motion.div
-                        initial={{ opacity: 0, x: -40 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{ duration: 0.7, ease: "easeOut" }}
-                        className="flex flex-col h-full"
+                        initial={{ opacity: 0, y: 12 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.45, ease: "easeOut" }}
+                        className="flex flex-col lg:h-full min-w-0 lg:min-h-0"
                     >
-                        <div className="space-y-3 shrink-0 mb-8 pt-2">
-                            <h1 className="text-4xl md:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.1]">
+                        <div className="space-y-2 shrink-0 mb-4 sm:mb-5">
+                            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight leading-[1.08]">
                                 Send feedback to <br />
                                 <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-purple-500">
                                     {profileDisplayName ? profileDisplayName : `@${username}`}
                                 </span>
                             </h1>
-                            <p className="text-[17px] text-muted-foreground/90 leading-relaxed max-w-lg mt-4">
-                                Share your honest thoughts. This space is heavily moderated to ensure constructive, abuse-free communication.
+                            <p className="text-sm sm:text-base text-muted-foreground leading-relaxed max-w-lg">
+                                Share your honest thoughts. This space is moderated to ensure constructive, abuse-free communication.
                             </p>
                         </div>
 
-                        <div ref={composerRef} className="bg-card border border-border/60 shadow-2xl shadow-black/5 dark:shadow-black/20 rounded-[2rem] flex-1 min-h-0 flex flex-col relative overflow-hidden transition-all duration-300 hover:shadow-primary/5 hover:border-border">
+                        <div ref={composerRef} className="min-h-[260px] lg:min-h-0 lg:flex-1 flex flex-col relative border-t border-border/60 pt-4">
                             {restoringSession ? (
                                 <div className="flex flex-col h-full w-full p-6 animate-pulse">
                                     <div className="flex-1 bg-muted/50 rounded-2xl mb-4" />
@@ -507,15 +754,29 @@ export default function PublicProfilePage() {
 
                             {!restoringSession && (
                                 <form onSubmit={handleSubmit} className="relative z-10 flex flex-col h-full w-full">
+                                    {/* Hidden honeypot field to silently trap spam bots */}
+                                    <input
+                                        type="text"
+                                        name="website"
+                                        value={honeypot}
+                                        onChange={(e) => setHoneypot(e.target.value)}
+                                        tabIndex={-1}
+                                        autoComplete="off"
+                                        aria-hidden="true"
+                                        className="absolute -left-[9999px] h-0 w-0 opacity-0 pointer-events-none"
+                                    />
 
-                                    <div className="p-6 pb-2 flex-1 min-h-0 relative">
+                                    <div className="pb-2 flex-1 min-h-0 relative flex flex-col">
                                         <textarea
+                                            id="feedback-message"
+                                            name="message"
                                             ref={textareaRef}
                                             placeholder="Type your message here..."
-                                            className="h-full w-full resize-none text-lg bg-background/40 border border-border/80 rounded-2xl focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/30 focus-visible:border-primary/50 p-6 placeholder:text-muted-foreground/50 text-foreground shadow-sm transition-all custom-scrollbar bg-transparent"
+                                            className="min-h-[160px] sm:min-h-[180px] lg:min-h-0 flex-1 h-full w-full resize-none text-base bg-muted/20 border border-border/70 rounded-xl outline-none focus:outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 focus-visible:border-primary/50 p-4 placeholder:text-muted-foreground/50 text-foreground transition-colors"
                                             value={message}
                                             onChange={(e) => setMessage(e.target.value)}
                                             maxLength={maxLength}
+                                            disabled={rateLimited || isSubmitting || cooldownSeconds > 0}
                                             autoFocus
                                         />
 
@@ -545,62 +806,165 @@ export default function PublicProfilePage() {
                                         </div>
                                     </div>
 
-                                    {/* Bottom Toolbar */}
-                                    <div className="px-6 py-5 bg-card/50 flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-border/50 shrink-0 mt-4">
+                                    {/* Inline Status Banners (Never overflow mobile) */}
+                                    <AnimatePresence initial={false}>
+                                        {sent && cooldownSeconds > 0 && !sentOverlayOpen && (
+                                            <motion.div
+                                                key="sent-banner"
+                                                initial={{ opacity: 0, y: 6, height: 0 }}
+                                                animate={{ opacity: 1, y: 0, height: "auto" }}
+                                                exit={{ opacity: 0, y: -4, height: 0 }}
+                                                transition={{ duration: 0.25, ease: "easeOut" }}
+                                                className="overflow-hidden"
+                                            >
+                                                <div className="mt-2 px-3.5 py-2.5 rounded-xl bg-green-500/10 border border-green-500/20 text-green-700 dark:text-green-400 text-sm font-medium flex flex-wrap items-center justify-between gap-2">
+                                                    <span className="flex items-center gap-2">
+                                                        <CheckCircle2 className="w-4 h-4 shrink-0" />
+                                                        Sent {sentMode === 'anonymous' ? 'anonymously' : 'publicly'} — cooldown {formatCooldown(cooldownSeconds)}
+                                                    </span>
+                                                    {quota && (
+                                                        <span className="text-xs font-mono opacity-80">
+                                                            {quota.remaining} / {quota.limit} left today
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            </motion.div>
+                                        )}
+                                        {rateLimited && (
+                                            <motion.div
+                                                key="rate-limit-banner"
+                                                initial={{ opacity: 0, y: 6, height: 0 }}
+                                                animate={{ opacity: 1, y: 0, height: "auto" }}
+                                                exit={{ opacity: 0, y: -4, height: 0 }}
+                                                className="overflow-hidden"
+                                            >
+                                                <div className="mt-2 px-3.5 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-700 dark:text-amber-400 text-sm font-medium flex items-center gap-2">
+                                                    <Clock className="w-4 h-4 shrink-0" />
+                                                    Daily send limit reached. Resets at 00:00 UTC.
+                                                </div>
+                                            </motion.div>
+                                        )}
+                                        {sessionExpired && (
+                                            <motion.div
+                                                key="session-expired-banner"
+                                                initial={{ opacity: 0, y: 6, height: 0 }}
+                                                animate={{ opacity: 1, y: 0, height: "auto" }}
+                                                exit={{ opacity: 0, y: -4, height: 0 }}
+                                                className="overflow-hidden"
+                                            >
+                                                <div className="mt-2 px-3.5 py-2.5 rounded-xl bg-destructive/10 border border-destructive/25 text-destructive text-sm font-medium flex flex-wrap items-center justify-between gap-2">
+                                                    <span className="flex items-center gap-2">
+                                                        <AlertTriangle className="w-4 h-4 shrink-0" />
+                                                        Session expired — your draft is saved.
+                                                    </span>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setShowAuthModal(true)}
+                                                        className="text-xs font-semibold underline underline-offset-2 hover:opacity-80"
+                                                    >
+                                                        Sign in again
+                                                    </button>
+                                                </div>
+                                            </motion.div>
+                                        )}
+                                    </AnimatePresence>
 
-                                        <div className="flex bg-background/80 backdrop-blur-sm rounded-[14px] p-1 border border-border/60 shadow-sm w-full sm:w-auto">
+                                    {/* Bottom Toolbar */}
+                                    <div className="pt-3 sm:pt-4 pb-1 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-t border-border/50 shrink-0 mt-3">
+
+                                        <div className="flex bg-muted/40 rounded-xl p-1 border border-border/60 w-full sm:w-auto">
                                             <button
                                                 type="button"
                                                 onClick={() => setIsIncognito(true)}
-                                                className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-300 ${isIncognito ? 'bg-card shadow-sm text-foreground border border-border/50' : 'text-muted-foreground hover:text-foreground'}`}
+                                                className={`relative flex-1 sm:flex-none flex items-center justify-center gap-2 px-3 sm:px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${isIncognito ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
                                             >
-                                                <ShieldAlert className="w-4 h-4" />
-                                                Incognito
+                                                {isIncognito && (
+                                                    <motion.div
+                                                        layoutId="identity-toggle-pill"
+                                                        className="absolute inset-0 bg-background rounded-lg shadow-sm border border-border/60"
+                                                        transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                                                    />
+                                                )}
+                                                <ShieldAlert className="w-4 h-4 relative z-10" />
+                                                <span className="relative z-10">Incognito</span>
                                             </button>
                                             <button
                                                 type="button"
                                                 onClick={() => setIsIncognito(false)}
-                                                className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-300 ${!isIncognito ? 'bg-card shadow-sm text-foreground border border-border/50' : 'text-muted-foreground hover:text-foreground'}`}
+                                                className={`relative flex-1 sm:flex-none flex items-center justify-center gap-2 px-3 sm:px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${!isIncognito ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
                                             >
-                                                <User className="w-4 h-4" />
-                                                Named
+                                                {!isIncognito && (
+                                                    <motion.div
+                                                        layoutId="identity-toggle-pill"
+                                                        className="absolute inset-0 bg-background rounded-lg shadow-sm border border-border/60"
+                                                        transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                                                    />
+                                                )}
+                                                <User className="w-4 h-4 relative z-10" />
+                                                <span className="relative z-10">Named</span>
                                             </button>
                                         </div>
 
-                                        <div className="flex items-center gap-6 w-full sm:w-auto">
-                                            <div className={`text-xs font-mono font-medium tracking-wider flex items-center gap-1.5 ${message.length > maxLength * 0.9 ? "text-destructive" : "text-muted-foreground/60"}`}>
-                                                <span className={message.length > 0 ? "text-foreground" : ""}>{message.length}</span>
-                                                <span>/</span>
-                                                <span>{maxLength}</span>
+                                        <div className="flex items-center justify-between sm:justify-end gap-4 w-full sm:w-auto">
+                                            <div className="flex flex-col items-start sm:items-end">
+                                                <div className={`text-xs font-mono font-medium tracking-wider flex items-center gap-1 ${message.length > maxLength * 0.95 ? "text-destructive" : message.length > maxLength * 0.85 ? "text-amber-600" : "text-muted-foreground/70"}`}>
+                                                    <span className={message.length > 0 ? "text-foreground" : ""}>{message.length}</span>
+                                                    <span>/</span>
+                                                    <span>{maxLength}</span>
+                                                </div>
+                                                {quota && !rateLimited && (
+                                                    <span className="text-[11px] font-mono text-muted-foreground/70">
+                                                        {quota.remaining} left today
+                                                    </span>
+                                                )}
                                             </div>
 
-                                            <div className="relative">
-                                                <AnimatePresence>
-                                                    {sent && (
-                                                        <motion.div
-                                                            initial={{ opacity: 0, scale: 0.5, x: 0 }}
-                                                            animate={{ opacity: 1, scale: 1, x: -10 }}
-                                                            exit={{ opacity: 0, scale: 0.8, y: -10 }}
-                                                            className="absolute right-full top-1/2 -translate-y-1/2 mr-4 flex items-center gap-2 text-green-600 dark:text-green-400 whitespace-nowrap bg-green-500/10 px-3 py-1.5 rounded-full border border-green-500/20"
+                                            <Button
+                                                type="submit"
+                                                size="lg"
+                                                className={`rounded-xl px-6 sm:px-7 h-11 font-bold transition-all text-sm sm:text-base min-w-[132px] overflow-hidden ${sent && cooldownSeconds > 0 ? "bg-green-600 hover:bg-green-600 text-white" : ""}`}
+                                                disabled={!message.trim() || message.length > maxLength || isSubmitting || rateLimited || cooldownSeconds > 0}
+                                            >
+                                                <AnimatePresence mode="wait" initial={false}>
+                                                    {isSubmitting ? (
+                                                        <motion.span
+                                                            key="sending"
+                                                            initial={{ opacity: 0, y: 8 }}
+                                                            animate={{ opacity: 1, y: 0 }}
+                                                            exit={{ opacity: 0, y: -8 }}
+                                                            transition={{ duration: 0.16 }}
+                                                            className="flex items-center gap-2"
                                                         >
-                                                            <CheckCircle2 className="w-4 h-4" />
-                                                            <span className="text-sm font-semibold">Message delivered {isIncognito ? 'anonymously' : 'publicly'}</span>
-                                                        </motion.div>
+                                                            <DtsInlineLoader size={16} />
+                                                            Sending...
+                                                        </motion.span>
+                                                    ) : cooldownSeconds > 0 ? (
+                                                        <motion.span
+                                                            key="cooldown"
+                                                            initial={{ opacity: 0, scale: 0.9 }}
+                                                            animate={{ opacity: 1, scale: 1 }}
+                                                            exit={{ opacity: 0, scale: 0.9 }}
+                                                            transition={{ type: "spring", stiffness: 360, damping: 26 }}
+                                                            className="flex items-center gap-2 tabular-nums"
+                                                        >
+                                                            <Clock className="w-4 h-4" />
+                                                            Wait {formatCooldown(cooldownSeconds)}
+                                                        </motion.span>
+                                                    ) : (
+                                                        <motion.span
+                                                            key="idle"
+                                                            initial={{ opacity: 0, y: 8 }}
+                                                            animate={{ opacity: 1, y: 0 }}
+                                                            exit={{ opacity: 0, y: -8 }}
+                                                            transition={{ duration: 0.16 }}
+                                                            className="flex items-center gap-2"
+                                                        >
+                                                            <Send className="w-4 h-4" />
+                                                            Dispatch
+                                                        </motion.span>
                                                     )}
                                                 </AnimatePresence>
-                                                <Button
-                                                    type="submit"
-                                                    size="lg"
-                                                    className="rounded-xl px-8 h-12 font-bold transition-all shadow-md hover:shadow-lg hover:-translate-y-0.5 text-base"
-                                                    disabled={!message.trim() || message.length > maxLength || isSubmitting}
-                                                >
-                                                    {isSubmitting ? (
-                                                        <Loader2 className="h-5 w-5 animate-spin" />
-                                                    ) : (
-                                                        <><Send className="w-4 h-4 mr-2" /> Dispatch</>
-                                                    )}
-                                                </Button>
-                                            </div>
+                                            </Button>
                                         </div>
                                     </div>
                                 </form>
@@ -639,17 +1003,17 @@ export default function PublicProfilePage() {
 
                     {/* Right Column (40%): History */}
                     <motion.div
-                        initial={{ opacity: 0, x: 40 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{ duration: 0.7, delay: 0.1, ease: "easeOut" }}
-                        className="flex flex-col h-full lg:pl-10 lg:border-l border-border/50 min-h-0"
+                        initial={{ opacity: 0, y: 12 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.45, delay: 0.06, ease: "easeOut" }}
+                        className="flex flex-col lg:h-full lg:pl-8 lg:border-l border-border/50 lg:min-h-0 min-w-0 pb-6 lg:pb-0"
                     >
-                        <div className="flex items-center gap-3 mb-6 shrink-0 pt-2">
-                            <Clock className="w-5 h-5 text-muted-foreground" />
-                            <h2 className="text-xl font-bold tracking-tight text-foreground">Recent Messages</h2>
+                        <div className="flex items-center gap-2.5 mb-3 shrink-0">
+                            <Clock className="w-4 h-4 text-muted-foreground" />
+                            <h2 className="text-lg font-bold tracking-tight text-foreground">Recent Messages</h2>
                         </div>
 
-                        <div className="flex-1 relative overflow-hidden bg-muted/10 rounded-3xl border border-border/40 p-2">
+                        <div className="flex-1 relative overflow-hidden pt-2 border-t border-border/60">
                             {!isMounted ? (
                                 <div className="animate-pulse space-y-4 p-4">
                                     <div className="h-24 bg-muted/50 rounded-2xl" />
@@ -659,13 +1023,24 @@ export default function PublicProfilePage() {
                                 <motion.div
                                     initial={{ opacity: 0 }}
                                     animate={{ opacity: 1 }}
-                                    className="h-full flex flex-col items-center justify-center text-center p-8"
+                                    className="h-full flex flex-col items-center justify-center text-center py-10 px-4 gap-3"
                                 >
-                                    <div className="w-12 h-12 rounded-full bg-background border shadow-sm flex items-center justify-center mb-4">
-                                        <LogOut className="w-5 h-5 text-muted-foreground/60 ml-1" />
+                                    <div className="w-11 h-11 rounded-full bg-muted/60 flex items-center justify-center">
+                                        <LogOut className="w-5 h-5 text-muted-foreground/70 ml-0.5" />
                                     </div>
-                                    <p className="text-muted-foreground font-medium">Login Required</p>
-                                    <p className="text-sm text-muted-foreground/60 mt-1 max-w-[200px]">Sign in to view your sent messages history.</p>
+                                    <div className="space-y-1">
+                                        <p className="text-foreground font-semibold text-sm">Login Required</p>
+                                        <p className="text-sm text-muted-foreground max-w-[220px]">Sign in to view your sent messages history.</p>
+                                    </div>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        className="rounded-full px-5 mt-1 font-semibold"
+                                        onClick={() => setShowAuthModal(true)}
+                                    >
+                                        Sign in to view history
+                                    </Button>
                                 </motion.div>
                             ) : history.length === 0 ? (
                                 <motion.div
@@ -709,7 +1084,7 @@ export default function PublicProfilePage() {
                                                     <span className="text-[11px] text-muted-foreground font-medium flex items-center gap-1.5">
                                                         Sent {msg.identityMode === 'anonymous' ? 'anonymously' : 'publicly'} to <span className="text-foreground font-bold">{profileDisplayName || `@${username}`}</span>
                                                     </span>
-                                                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-200 ease-out">
+                                                    <div className="flex items-center gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity duration-200 ease-out">
                                                         <button
                                                             type="button"
                                                             onClick={() => {
@@ -753,7 +1128,7 @@ export default function PublicProfilePage() {
             </main>
 
             {/* Bottom Footer */}
-            <footer className="h-16 w-full max-w-7xl mx-auto px-6 flex items-center justify-between shrink-0 border-t border-border/40 text-sm text-muted-foreground">
+            <footer className="h-12 sm:h-14 w-full px-4 sm:px-6 lg:px-10 xl:px-12 flex items-center justify-between shrink-0 border-t border-border/40 text-xs sm:text-sm text-muted-foreground">
                 <p>© {new Date().getFullYear()} DareToSend</p>
                 <div className="flex gap-6">
                     <Link href="/legal/terms" target="_blank" className="hover:text-foreground transition-colors">Terms</Link>

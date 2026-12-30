@@ -3,12 +3,13 @@ import * as React from "react"
 import { motion } from "framer-motion"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { useAuth } from "@/hooks/useAuth"
 import { useRealtimeInbox } from "@/hooks/useRealtimeInbox"
 import { ErrorBoundary } from "@/components/layout/ErrorBoundary"
-import { Copy, Check, Link2, Inbox, BookOpen, Loader2, Sparkles, AlertCircle, RefreshCw } from "lucide-react"
+import { Copy, Check, Link2, Inbox, BookOpen, Sparkles, AlertCircle, RefreshCw, ExternalLink } from "lucide-react"
+import { DtsPageLoader } from "@/components/ui/DtsLoader"
+import { startRouteLoader } from "@/components/layout/NavigationLoader"
 
 export default function DashboardOverviewPage() {
     return (
@@ -66,11 +67,7 @@ function DashboardContent() {
     }
 
     if (authLoading || profileLoading) {
-        return (
-            <div className="flex items-center justify-center h-[60vh]">
-                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-            </div>
-        )
+        return <DtsPageLoader />
     }
 
     if (profileError || inboxError) {
@@ -94,9 +91,9 @@ function DashboardContent() {
     }
 
     return (
-        <div className="space-y-8">
+        <div className="space-y-6 sm:space-y-8">
             <div>
-                <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
+                <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Dashboard</h1>
                 <p className="text-muted-foreground mt-2">
                     Welcome{profile?.displayName ? `, ${profile.displayName}` : ""}. Here&apos;s your overview.
                 </p>
@@ -104,98 +101,95 @@ function DashboardContent() {
 
             {/* Your Link or Claim Link */}
             {profile?.username ? (
-                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-                    <Card className="hover:border-primary/50 transition-colors">
-                        <CardHeader className="flex flex-row items-center justify-between pb-2">
-                            <div className="space-y-1">
-                                <CardTitle className="text-lg flex items-center gap-2">
-                                    <Link2 className="h-5 w-5 text-primary" />
-                                    Your Link
-                                </CardTitle>
-                                <CardDescription>Share this link to receive anonymous feedback</CardDescription>
-                            </div>
-                        </CardHeader>
-                        <CardContent>
-                            <div className="flex items-center gap-2 rounded-md border bg-muted/30 p-3">
-                                <code className="flex-1 text-sm font-mono truncate text-foreground">
-                                    {profileLink}
-                                </code>
-                                <Button variant="ghost" size="sm" onClick={handleCopy} className="shrink-0">
-                                    {copied ? (
-                                        <><Check className="h-4 w-4 mr-1" /> Copied!</>
-                                    ) : (
-                                        <><Copy className="h-4 w-4 mr-1" /> Copy</>
-                                    )}
-                                </Button>
-                            </div>
-                        </CardContent>
-                    </Card>
-                </motion.div>
-            ) : (
-                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-                    <Card className="border-primary/30 bg-primary/5">
-                        <CardHeader className="text-center pt-8">
-                            <div className="mx-auto h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center mb-2">
-                                <Sparkles className="h-6 w-6 text-primary" />
-                            </div>
-                            <CardTitle className="text-xl">Claim Your Link</CardTitle>
-                            <CardDescription>
-                                Get a unique profile link so people can send you anonymous feedback.
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent className="flex justify-center pb-8">
-                            <Button size="lg" onClick={() => router.push("/dashboard/onboarding")}>
-                                Claim Your Link
+                <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="border-t border-border pt-6 space-y-3">
+                    <div className="space-y-1">
+                        <h2 className="text-lg font-semibold flex items-center gap-2">
+                            <Link2 className="h-5 w-5 text-primary" />
+                            Your Link
+                        </h2>
+                        <p className="text-sm text-muted-foreground">Share this link to receive anonymous feedback</p>
+                    </div>
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-lg border bg-muted/30 p-3">
+                        <a
+                            href={profileLink ?? undefined}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex-1 min-w-0 text-xs sm:text-sm font-mono truncate text-foreground hover:underline underline-offset-4"
+                            title="Open your link in a new tab"
+                        >
+                            {profileLink}
+                        </a>
+                        <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
+                            <Button variant="ghost" size="sm" onClick={handleCopy} className="flex-1 sm:flex-none min-h-[40px] sm:min-h-0">
+                                {copied ? (
+                                    <><Check className="h-4 w-4 mr-1" /> Copied!</>
+                                ) : (
+                                    <><Copy className="h-4 w-4 mr-1" /> Copy</>
+                                )}
                             </Button>
-                        </CardContent>
-                    </Card>
-                </motion.div>
+                            <a href={profileLink ?? undefined} target="_blank" rel="noopener noreferrer" className="flex-1 sm:flex-none">
+                                <Button type="button" variant="outline" size="sm" className="w-full sm:w-auto min-h-[40px] sm:min-h-0">
+                                    <ExternalLink className="h-4 w-4 mr-1" /> Open
+                                </Button>
+                            </a>
+                        </div>
+                    </div>
+                </motion.section>
+            ) : (
+                <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="border-y border-border py-8 text-center space-y-4">
+                    <div className="mx-auto h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center">
+                        <Sparkles className="h-6 w-6 text-primary" />
+                    </div>
+                    <div className="space-y-1">
+                        <h2 className="text-xl font-semibold">Claim Your Link</h2>
+                        <p className="text-sm text-muted-foreground max-w-md mx-auto">
+                            Get a unique profile link so people can send you anonymous feedback.
+                        </p>
+                    </div>
+                    <div className="flex justify-center pt-1">
+                        <Button size="lg" onClick={() => { startRouteLoader(); router.push("/dashboard/onboarding") }}>
+                            Claim Your Link
+                        </Button>
+                    </div>
+                </motion.section>
             )}
 
-            {/* Stats Cards */}
-            <div className="grid gap-6 md:grid-cols-2">
-                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
-                    <Card className="hover:border-primary/50 transition-colors">
-                        <CardHeader className="flex flex-row items-center justify-between pb-2">
-                            <CardTitle className="text-sm font-medium text-muted-foreground">Inbox Messages</CardTitle>
-                            <Inbox className="h-4 w-4 text-muted-foreground" />
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold">
-                                {inboxLoading ? "..." : messages.length}
-                            </div>
-                            <p className="text-xs text-muted-foreground mt-1">Approved messages in your inbox</p>
-                            <Button variant="ghost" size="sm" className="mt-2 -ml-2" onClick={() => router.push("/dashboard/inbox")}>
-                                View Inbox →
-                            </Button>
-                        </CardContent>
-                    </Card>
-                </motion.div>
+            {/* Stats & Quick Guide */}
+            <div className="grid gap-8 md:grid-cols-2 border-t border-border pt-6">
+                <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="space-y-2 md:pr-8 md:border-r md:border-border/60">
+                    <div className="flex items-center justify-between">
+                        <h2 className="text-sm font-medium text-muted-foreground">Inbox Messages</h2>
+                        <Inbox className="h-4 w-4 text-muted-foreground" />
+                    </div>
+                    <div className="text-3xl font-bold">
+                        {inboxLoading ? "..." : messages.length}
+                    </div>
+                    <p className="text-xs text-muted-foreground">Approved messages in your inbox</p>
+                    <Button variant="ghost" size="sm" className="mt-2 -ml-2" onClick={() => { startRouteLoader(); router.push("/dashboard/inbox") }}>
+                        View Inbox →
+                    </Button>
+                </motion.section>
 
-                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
-                    <Card className="hover:border-primary/50 transition-colors">
-                        <CardHeader className="flex flex-row items-center justify-between pb-2">
-                            <CardTitle className="text-sm font-medium text-muted-foreground">Quick Guide</CardTitle>
-                            <BookOpen className="h-4 w-4 text-muted-foreground" />
-                        </CardHeader>
-                        <CardContent>
-                            <ul className="text-sm text-muted-foreground space-y-2">
-                                <li className="flex items-start gap-2">
-                                    <Badge variant="outline" className="text-[10px] px-1.5 py-0 mt-0.5">1</Badge>
-                                    Share your link with friends, colleagues, or on social media
-                                </li>
-                                <li className="flex items-start gap-2">
-                                    <Badge variant="outline" className="text-[10px] px-1.5 py-0 mt-0.5">2</Badge>
-                                    Receive anonymous feedback in your inbox
-                                </li>
-                                <li className="flex items-start gap-2">
-                                    <Badge variant="outline" className="text-[10px] px-1.5 py-0 mt-0.5">3</Badge>
-                                    Reply to messages — senders stay anonymous unless they choose otherwise
-                                </li>
-                            </ul>
-                        </CardContent>
-                    </Card>
-                </motion.div>
+                <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="space-y-3 border-t md:border-t-0 border-border/60 pt-6 md:pt-0">
+                    <div className="flex items-center justify-between">
+                        <h2 className="text-sm font-medium text-muted-foreground">Quick Guide</h2>
+                        <BookOpen className="h-4 w-4 text-muted-foreground" />
+                    </div>
+                    <ul className="text-sm text-muted-foreground space-y-2.5">
+                        <li className="flex items-start gap-2">
+                            <Badge variant="outline" className="text-[10px] px-1.5 py-0 mt-0.5">1</Badge>
+                            Share your link with friends, colleagues, or on social media
+                        </li>
+                        <li className="flex items-start gap-2">
+                            <Badge variant="outline" className="text-[10px] px-1.5 py-0 mt-0.5">2</Badge>
+                            Receive anonymous feedback in your inbox
+                        </li>
+                        <li className="flex items-start gap-2">
+                            <Badge variant="outline" className="text-[10px] px-1.5 py-0 mt-0.5">3</Badge>
+                            Reply to messages — senders stay anonymous unless they choose otherwise
+                        </li>
+                    </ul>
+                </motion.section>
             </div>
         </div>
     )

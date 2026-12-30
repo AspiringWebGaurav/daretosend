@@ -15,8 +15,8 @@ export interface LoadingContextValue {
 
 const LoadingContext = createContext<LoadingContextValue | null>(null);
 
-const MIN_DISPLAY_MS = 600;
-const SPINNER_DELAY_MS = 300;  // show spinner only after 300ms to avoid flicker
+const MIN_DISPLAY_MS = 120;
+const SPINNER_DELAY_MS = 250;  // show spinner only after 250ms to avoid flicker
 const MAX_LOADING_MS = 8000;   // 8s hard cap — trigger retry UI
 
 export function LoadingProvider({ children }: { children: React.ReactNode }) {

@@ -1,9 +1,9 @@
 "use client"
 import * as React from "react"
 import { motion, AnimatePresence } from "framer-motion"
-import { Send, Loader2, MessageSquare, Link2, CheckCircle2, AlertCircle, Check, RefreshCw } from "lucide-react"
+import { Send, MessageSquare, Link2, CheckCircle2, AlertCircle, Check, RefreshCw } from "lucide-react"
+import { DtsInlineLoader, DtsPageLoader } from "@/components/ui/DtsLoader"
 
-import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -106,11 +106,7 @@ function SentContent() {
             setValidationError(null)
 
             try {
-                // Artificial delay to make validation UI deliberately readable (UX best practice)
-                const [res] = await Promise.all([
-                    fetch(`/api/users/check/${parsedUsername}`),
-                    new Promise(resolve => setTimeout(resolve, 800))
-                ])
+                const res = await fetch(`/api/users/check/${encodeURIComponent(parsedUsername)}`)
 
                 if (res.ok) {
                     const json = await res.json()
@@ -143,7 +139,7 @@ function SentContent() {
             }
         }
 
-        const timeoutId = setTimeout(validateLink, 500)
+        const timeoutId = setTimeout(validateLink, 250)
         return () => clearTimeout(timeoutId)
     }, [linkInput, user])
 
@@ -190,9 +186,14 @@ function SentContent() {
                         }
                     }, 100)
                 }, 2000)
+            } else if (res.status === 429) {
+                setSendError("Daily send limit reached. Resets at 00:00 UTC.")
+            } else if (res.status === 401) {
+                setSendError("Session expired. Please sign in again.")
             } else {
+                const errData = await res.json().catch(() => null)
                 console.error("[DTS] Send message failed:", res.status)
-                setSendError("Failed to send message. Please try again.")
+                setSendError(errData?.error || "Failed to send message. Please try again.")
             }
         } catch (err) {
             console.error("[DTS] Send message error:", err)
@@ -215,11 +216,7 @@ function SentContent() {
     }
 
     if (authLoading || loadingMessages) {
-        return (
-            <div className="flex items-center justify-center h-[60vh]">
-                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-            </div>
-        )
+        return <DtsPageLoader />
     }
 
     if (fetchError) {
@@ -243,15 +240,15 @@ function SentContent() {
     }
 
     return (
-        <div className="max-w-3xl mx-auto pb-12">
-            <div className="mb-8">
-                <h1 className="text-3xl font-bold tracking-tight mb-2">Send Message</h1>
+        <div className="w-full pb-12">
+            <div className="mb-6 sm:mb-8">
+                <h1 className="text-2xl sm:text-3xl font-bold tracking-tight mb-2">Send Message</h1>
                 <p className="text-muted-foreground">Paste a claimed link to verify identity and send feedback.</p>
             </div>
 
             {/* Workspace Area */}
-            <Card className="bg-card shadow-sm border-border/60 overflow-hidden mb-12">
-                <div className="p-6 md:p-8 space-y-8">
+            <section className="border-t border-b border-border py-6 sm:py-8 mb-10 sm:mb-12">
+                <div className="space-y-6 sm:space-y-8">
                     {/* Step 1: Link Input */}
                     <div className="space-y-3">
                         <label className="text-sm font-semibold flex items-center gap-2">
@@ -260,7 +257,7 @@ function SentContent() {
                         </label>
                         <div className="relative">
                             <div className={`absolute left-3 top-3 transition-colors ${isValidating ? 'text-primary' : resolvedUsername ? 'text-green-500' : validationError ? 'text-destructive' : 'text-muted-foreground'}`}>
-                                {isValidating ? <Loader2 className="h-5 w-5 animate-spin" /> : resolvedUsername ? <CheckCircle2 className="h-5 w-5" /> : validationError ? <AlertCircle className="h-5 w-5" /> : <Link2 className="h-5 w-5" />}
+                                {isValidating ? <DtsInlineLoader size={20} /> : resolvedUsername ? <CheckCircle2 className="h-5 w-5" /> : validationError ? <AlertCircle className="h-5 w-5" /> : <Link2 className="h-5 w-5" />}
                             </div>
                             <Input
                                 value={linkInput}
@@ -279,7 +276,7 @@ function SentContent() {
                                     exit={{ opacity: 0, height: 0 }}
                                     className="text-sm font-medium text-muted-foreground flex items-center gap-1.5 mt-2"
                                 >
-                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                    <DtsInlineLoader size={16} />
                                     Checking claimed link...
                                 </motion.div>
                             )}
@@ -319,7 +316,7 @@ function SentContent() {
                                 exit={{ opacity: 0, y: -10 }}
                                 className="space-y-6 pt-6 border-t border-border/50"
                             >
-                                <div className="flex items-start justify-between">
+                                <div className="flex flex-col sm:flex-row items-start justify-between gap-2">
                                     <div className="space-y-1">
                                         <label className="text-sm font-semibold flex items-center gap-2">
                                             <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/10 text-primary text-xs">2</span>
@@ -374,7 +371,7 @@ function SentContent() {
                                         />
                                     </div>
 
-                                    <div className="flex items-center justify-between pt-2">
+                                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
                                         <p className="text-xs text-muted-foreground">
                                             {identityMode === 'username'
                                                 ? "Your username and name will be revealed to the recipient."
@@ -383,7 +380,7 @@ function SentContent() {
                                         <Button
                                             onClick={handleSend}
                                             disabled={!messageText.trim() || isSending || sendSuccess}
-                                            className={`min-w-[120px] transition-all duration-300 ${sendSuccess ? 'bg-green-600 hover:bg-green-600 text-white' : ''}`}
+                                            className={`w-full sm:w-auto min-w-[120px] min-h-[44px] sm:min-h-0 transition-all duration-300 ${sendSuccess ? 'bg-green-600 hover:bg-green-600 text-white' : ''}`}
                                         >
                                             {sendSuccess ? (
                                                 <motion.div
@@ -395,7 +392,7 @@ function SentContent() {
                                                     Message successfully sent
                                                 </motion.div>
                                             ) : isSending ? (
-                                                <Loader2 className="h-4 w-4 animate-spin" />
+                                                <DtsInlineLoader size={16} />
                                             ) : (
                                                 <>
                                                     <Send className="h-4 w-4 mr-2" />
@@ -409,7 +406,7 @@ function SentContent() {
                         )}
                     </AnimatePresence>
                 </div>
-            </Card>
+            </section>
 
             {/* History Section */}
             <div id="sent-history-section">
@@ -426,9 +423,16 @@ function SentContent() {
                     <div className="space-y-3">
                         {messages.map(msg => (
                             <div key={msg.id} className="p-4 rounded-xl border border-border/50 bg-card hover:border-border transition-colors">
-                                <div className="flex justify-between items-start mb-2">
+                                <div className="flex flex-wrap justify-between items-start gap-2 mb-2">
                                     <div className="flex items-center gap-2">
-                                        <span className="text-sm font-semibold text-foreground">To: @{msg.receiverUsername}</span>
+                                        <a
+                                            href={`/${msg.receiverUsername}`}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="text-sm font-semibold text-foreground hover:underline underline-offset-4"
+                                        >
+                                            To: @{msg.receiverUsername}
+                                        </a>
                                         <Badge variant="outline" className="text-[10px] h-4 py-0 px-1.5 font-normal bg-muted/50">
                                             {msg.identityMode === 'anonymous' ? 'Incognito 🕵️' : 'Named 👤'}
                                         </Badge>

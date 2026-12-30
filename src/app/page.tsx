@@ -5,7 +5,35 @@ import Image from "next/image"
 import { useRouter } from "next/navigation"
 import { motion, AnimatePresence } from "framer-motion"
 import { Button } from "@/components/ui/button"
-import { Shield, LogOut, ChevronDown, Copy, Check, Instagram, Twitter, Linkedin, MessageCircle, ArrowRight } from "lucide-react"
+import { Shield, LogOut, ChevronDown, Copy, Check, MessageCircle, ArrowRight } from "lucide-react"
+
+function Instagram({ className }: { className?: string }) {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+      <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+      <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+      <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
+    </svg>
+  )
+}
+
+function Twitter({ className }: { className?: string }) {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+      <path d="M22 4s-.7 2.1-2 3.4c1.6 10-9.4 17.3-18 11.6 2.2.1 4.4-.6 6-2C3 15.5.5 9.6 3 5c2.2 2.6 5.6 4.1 9 4-.9-4.2 4-6.6 7-3.8 1.1 0 3-1.2 3-1.2z" />
+    </svg>
+  )
+}
+
+function Linkedin({ className }: { className?: string }) {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+      <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z" />
+      <rect width="4" height="12" x="2" y="9" />
+      <circle cx="4" cy="4" r="2" />
+    </svg>
+  )
+}
 import { useAuth } from "@/hooks/useAuth"
 import { signOut, type User } from "firebase/auth"
 import { auth } from "@/lib/firebase/client"
@@ -13,6 +41,12 @@ import { useLoading } from "@/context/LoadingContext"
 import { ErrorBoundary } from "@/components/layout/ErrorBoundary"
 import { ScrollNavButton } from "@/components/ui/ScrollNavButton"
 import { ShareAnywhereAnimation } from "@/components/ui/ShareAnywhereAnimation"
+import { DtsLogo } from "@/components/ui/DtsLogo"
+import { startRouteLoader } from "@/components/layout/NavigationLoader"
+import {
+  LandingGsapEnhancer,
+  LandingGsapProgressBar,
+} from "@/components/ui/LandingGsapEnhancer"
 
 interface UserDropdownProps {
   user: User
@@ -272,7 +306,7 @@ function HowItWorks() {
   ]
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-12 md:gap-8 max-w-5xl md:mx-auto text-left">
+    <div className="grid grid-cols-1 md:grid-cols-3 gap-12 md:gap-10 w-full text-left">
       {steps.map((step, i) => (
         <motion.div
           key={step.num}
@@ -321,13 +355,13 @@ function ViralShareSection() {
       whileInView={{ opacity: 1, scale: 1 }}
       viewport={{ once: true }}
       transition={{ duration: 0.7, ease: "easeOut" }}
-      className="max-w-2xl mx-auto bg-neutral-900 rounded-3xl p-8 sm:p-12 text-center shadow-2xl overflow-hidden relative"
+      className="max-w-2xl mx-auto bg-neutral-900 rounded-3xl p-6 sm:p-9 text-center shadow-2xl overflow-hidden relative"
     >
       {/* Decorative background blur */}
       <div className="absolute -top-32 -right-32 w-64 h-64 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute -bottom-32 -left-32 w-64 h-64 bg-purple-500/20 rounded-full blur-3xl pointer-events-none" />
 
-      <div className="relative z-10 space-y-8">
+      <div className="relative z-10 space-y-5 sm:space-y-6">
         <div className="space-y-3">
           <h2 className="text-3xl font-bold text-white tracking-tight">Ready to hear the truth?</h2>
           <p className="text-neutral-400 font-medium">Create your link and start receiving real feedback today.</p>
@@ -348,8 +382,8 @@ function ViralShareSection() {
         <div className="flex justify-center pt-2 pb-2">
           <Button
             size="lg"
-            className="rounded-full px-10 h-16 text-lg font-bold shadow-xl shadow-white/10 hover:shadow-2xl hover:shadow-white/20 bg-white text-black hover:bg-neutral-100 transition-all border border-transparent hover:scale-105"
-            onClick={() => router.push("/login?reason=claim")}
+            className="rounded-full px-6 sm:px-10 h-14 sm:h-16 text-base sm:text-lg font-bold shadow-xl shadow-white/10 hover:shadow-2xl hover:shadow-white/20 bg-white text-black hover:bg-neutral-100 transition-all border border-transparent hover:scale-105 w-full sm:w-auto"
+            onClick={() => { startRouteLoader(); router.push("/login?reason=claim") }}
           >
             Claim your link now <ArrowRight className="ml-2 w-5 h-5" />
           </Button>
@@ -392,54 +426,58 @@ function LandingContent() {
   return (
     <div className="flex min-h-screen flex-col bg-white text-neutral-900 selection:bg-indigo-100 selection:text-indigo-900 font-sans overflow-x-hidden">
 
-      {/* Background Gradients (Stripe-style) */}
+      {/* Background Gradients (Stripe-style + subtle GSAP parallax) */}
+      <LandingGsapEnhancer />
       <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden" aria-hidden="true">
-        <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] rounded-full bg-indigo-50/60 blur-3xl opacity-70 animate-blob" />
-        <div className="absolute top-[20%] right-[-10%] w-[30%] h-[50%] rounded-full bg-purple-50/60 blur-3xl opacity-60 animate-blob [animation-delay:2s]" />
-        <div className="absolute bottom-[-20%] left-[20%] w-[50%] h-[40%] rounded-full bg-blue-50/40 blur-3xl opacity-70 animate-blob [animation-delay:4s]" />
+        <div data-gsap-orb className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] rounded-full bg-indigo-50/70 blur-3xl opacity-80" />
+        <div data-gsap-orb className="absolute top-[20%] right-[-10%] w-[30%] h-[50%] rounded-full bg-purple-50/70 blur-3xl opacity-70" />
+        <div data-gsap-orb className="absolute bottom-[-20%] left-[20%] w-[50%] h-[40%] rounded-full bg-blue-50/50 blur-3xl opacity-75" />
       </div>
 
-      <header className="fixed top-0 left-0 right-0 z-50 flex h-20 items-center justify-between px-6 lg:px-12 backdrop-blur-md bg-white/70 border-b border-neutral-100/50">
-        <div className="flex items-center gap-2.5 font-bold tracking-tight text-xl text-neutral-900">
-          <div className="h-7 w-7 rounded-lg bg-neutral-900 text-white flex items-center justify-center text-sm shadow-sm ring-1 ring-neutral-900/10">
-            D
-          </div>
-          DareToSend
-        </div>
-        <nav className="flex items-center gap-5 text-sm font-semibold">
+      <header className="fixed top-0 left-0 right-0 z-50 flex h-16 sm:h-20 w-full items-center justify-between gap-2 px-3 sm:px-6 lg:px-10 xl:px-12 backdrop-blur-md bg-white/70 border-b border-neutral-100/50">
+        <Link
+          href="/"
+          onClick={(e) => {
+            e.preventDefault();
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }}
+          aria-label="DareToSend — back to top"
+          className="flex items-center gap-2 sm:gap-2.5 font-bold tracking-tight text-[15px] sm:text-xl text-neutral-900 min-w-0 shrink-0 hover:opacity-80 transition-opacity cursor-pointer"
+        >
+          <DtsLogo size={32} variant="tile" svgClassName="h-7 w-7 sm:h-8 sm:w-8" />
+          <span className="truncate">DareToSend</span>
+        </Link>
+        <nav className="flex items-center gap-3 sm:gap-5 text-sm font-semibold shrink-0">
           {loading ? (
-            <div className="w-[128px] h-10 animate-pulse bg-neutral-100 rounded-full"></div>
+            <div className="w-[112px] sm:w-[128px] h-9 sm:h-10 animate-pulse bg-neutral-100 rounded-full"></div>
           ) : user ? (
             <UserDropdown user={user} />
           ) : (
-            <div className="flex items-center gap-5 min-h-[40px]">
+            <div className="flex items-center gap-3 sm:gap-5 min-h-[36px] sm:min-h-[40px]">
               <Link href="/login" className="text-neutral-500 hover:text-neutral-900 transition-colors hidden sm:block">
                 Log in
               </Link>
-              <Button size="default" className="rounded-full px-6 font-semibold shadow-sm h-10" onClick={() => router.push("/login?reason=claim")}>
+              <Button size="default" className="rounded-full px-3.5 sm:px-6 text-xs sm:text-sm font-semibold shadow-sm h-9 sm:h-10 whitespace-nowrap" onClick={() => { startRouteLoader(); router.push("/login?reason=claim") }}>
                 Get Your Link
               </Button>
             </div>
           )}
         </nav>
+        <LandingGsapProgressBar />
       </header>
 
       <main className="relative z-10 flex-1 flex flex-col items-center pt-20">
 
         {/* --- Hero Section --- */}
-        <section className="w-full min-h-[calc(100svh-80px)] flex flex-col items-center px-6 pt-12 pb-32 md:pt-16 md:pb-40 text-center relative justify-center">
+        <section data-gsap-hero-section className="w-full min-h-[calc(100svh-80px)] flex flex-col items-center px-4 sm:px-6 pt-10 pb-20 sm:pt-12 sm:pb-32 md:pt-16 md:pb-40 text-center relative justify-center">
+          <div data-gsap-hero className="max-w-4xl w-full flex flex-col items-center">
           <motion.div
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
-            className="max-w-4xl space-y-8"
+            className="max-w-4xl space-y-6 sm:space-y-8 w-full"
           >
-            <div className="inline-flex items-center rounded-full border border-neutral-200 bg-white/50 px-3 py-1 text-sm font-medium text-neutral-600 mb-4 backdrop-blur-sm shadow-sm">
-              <span className="flex h-2 w-2 rounded-full bg-indigo-500 mr-2 animate-pulse"></span>
-              The standard for honest conversations
-            </div>
-
-            <h1 className="text-5xl sm:text-6xl md:text-7xl lg:text-8xl font-extrabold tracking-tight text-neutral-900 leading-[1.05]">
+            <h1 className="text-4xl sm:text-6xl md:text-7xl lg:text-8xl font-extrabold tracking-tight text-neutral-900 leading-[1.05]">
               Dare someone to <br className="hidden md:block" /> send you the truth.
             </h1>
 
@@ -451,11 +489,11 @@ function LandingContent() {
               {loading ? (
                 <div className="w-48 h-14 animate-pulse bg-neutral-100 rounded-full shrink-0"></div>
               ) : user ? (
-                <Button size="lg" className="rounded-full px-8 h-14 text-base font-semibold shadow-lg shadow-neutral-900/10 hover:shadow-xl hover:shadow-neutral-900/20 transition-all border border-transparent" onClick={() => router.push("/dashboard")}>
+                <Button size="lg" className="rounded-full px-8 h-14 text-base font-semibold shadow-lg shadow-neutral-900/10 hover:shadow-xl hover:shadow-neutral-900/20 transition-all border border-transparent" onClick={() => { startRouteLoader(); router.push("/dashboard") }}>
                   Go to Dashboard <ArrowRight className="ml-2 w-4 h-4" />
                 </Button>
               ) : (
-                <Button size="lg" className="rounded-full px-8 h-14 text-base font-semibold shadow-lg shadow-neutral-900/10 hover:shadow-xl hover:shadow-neutral-900/20 transition-all border border-transparent" onClick={() => router.push("/login?reason=claim")}>
+                <Button size="lg" className="rounded-full px-8 h-14 text-base font-semibold shadow-lg shadow-neutral-900/10 hover:shadow-xl hover:shadow-neutral-900/20 transition-all border border-transparent" onClick={() => { startRouteLoader(); router.push("/login?reason=claim") }}>
                   Claim Your Link <ArrowRight className="ml-2 w-4 h-4" />
                 </Button>
               )}
@@ -468,12 +506,13 @@ function LandingContent() {
               </button>
             </div>
           </motion.div>
+          </div>
 
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 1, duration: 1 }}
-            className="absolute bottom-10 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 text-neutral-400"
+            className="hidden sm:flex absolute bottom-8 left-1/2 -translate-x-1/2 flex-col items-center gap-2 text-neutral-400"
           >
             <span className="text-xs font-semibold uppercase tracking-widest">Scroll</span>
             <div className="w-px h-12 bg-gradient-to-b from-neutral-300 to-transparent"></div>
@@ -481,9 +520,9 @@ function LandingContent() {
         </section>
 
         {/* --- Product Preview Section --- */}
-        <section id="preview-section" className="w-full py-40 px-6 bg-neutral-50/50 border-y border-neutral-100">
-          <div className="max-w-6xl mx-auto flex flex-col lg:flex-row items-center justify-between gap-16">
-            <div className="flex-1 space-y-8 text-center lg:text-left transition-all duration-500">
+        <section id="preview-section" className="w-full py-28 sm:py-36 px-4 sm:px-6 lg:px-10 xl:px-12 bg-neutral-50/50 border-y border-neutral-100">
+          <div className="w-full flex flex-col lg:flex-row items-center justify-between gap-12 lg:gap-16">
+            <div data-gsap-reveal className="flex-1 space-y-8 text-center lg:text-left">
               <h2 className="text-4xl md:text-5xl lg:text-6xl font-extrabold tracking-tight text-neutral-900 leading-tight">
                 A simple link.<br /> Powerful insights.
               </h2>
@@ -499,14 +538,14 @@ function LandingContent() {
         </section>
 
         {/* --- Share Anywhere Animated Section --- */}
-        <section className="w-full py-32 px-6 bg-white overflow-hidden flex flex-col items-center">
-          <div className="max-w-6xl w-full mx-auto flex flex-col lg:flex-row items-center justify-between gap-16 lg:gap-24">
+        <section className="w-full py-24 sm:py-32 px-4 sm:px-6 lg:px-10 xl:px-12 bg-white overflow-hidden flex flex-col items-center">
+          <div className="w-full flex flex-col lg:flex-row items-center justify-between gap-12 lg:gap-20">
 
             <div className="flex-1 w-full flex justify-center lg:justify-start order-2 lg:order-1">
               <ShareAnywhereAnimation />
             </div>
 
-            <div className="flex-1 space-y-8 text-center lg:text-left order-1 lg:order-2">
+            <div data-gsap-reveal className="flex-1 space-y-8 text-center lg:text-left order-1 lg:order-2">
               <div className="inline-flex items-center rounded-full border border-neutral-200 bg-neutral-50 px-3 py-1 text-sm font-semibold text-neutral-600 mb-2">
                 Global Reach
               </div>
@@ -519,7 +558,7 @@ function LandingContent() {
 
               <div className="pt-4 space-y-4">
                 <p className="text-sm font-semibold text-neutral-400 uppercase tracking-widest text-left hidden lg:block">Works natively on</p>
-                <div className="flex flex-wrap justify-center lg:justify-start gap-3">
+                <div data-gsap-stagger className="flex flex-wrap justify-center lg:justify-start gap-3">
                   <div className="flex items-center gap-2 py-2 px-4 rounded-xl bg-neutral-50 text-neutral-700 text-sm font-medium border border-neutral-200/60 shadow-sm">
                     <Instagram className="w-4 h-4 text-pink-600" /> Instagram
                   </div>
@@ -546,8 +585,8 @@ function LandingContent() {
         </section>
 
         {/* --- How It Works --- */}
-        <section className="w-full py-32 px-6 bg-white border-y border-neutral-100">
-          <div className="max-w-6xl mx-auto flex flex-col items-center">
+        <section className="w-full py-24 sm:py-32 px-4 sm:px-6 lg:px-10 xl:px-12 bg-white border-y border-neutral-100">
+          <div className="w-full flex flex-col items-center">
             <h2 className="text-3xl md:text-5xl font-bold tracking-tight text-neutral-900 mb-20 text-center">
               Effortless process
             </h2>
@@ -557,8 +596,8 @@ function LandingContent() {
 
         {/* --- Trust & Safety --- */}
         <section className="w-full py-24 md:py-32 px-6 relative">
-          <div className="max-w-4xl mx-auto text-center space-y-8">
-            <div className="w-16 h-16 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center mx-auto text-indigo-600 shadow-sm">
+          <div data-gsap-reveal className="max-w-4xl mx-auto text-center space-y-8">
+            <div data-gsap-float className="w-16 h-16 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center mx-auto text-indigo-600 shadow-sm">
               <Shield className="w-8 h-8" />
             </div>
             <h2 className="text-3xl md:text-5xl font-bold tracking-tight text-neutral-900">
@@ -571,7 +610,7 @@ function LandingContent() {
         </section>
 
         {/* --- Viral Final CTA --- */}
-        <section className="w-full py-32 px-6 bg-neutral-50 border-t border-neutral-100">
+        <section className="w-full py-8 sm:py-10 px-4 sm:px-6 bg-neutral-50 border-t border-neutral-100 scroll-mt-24">
           <ViralShareSection />
         </section>
 
@@ -579,12 +618,20 @@ function LandingContent() {
 
       <ScrollNavButton />
 
-      <footer className="relative z-10 border-t border-neutral-200 bg-white py-12 px-6 lg:px-12">
-        <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
-          <div className="flex items-center gap-2 font-bold text-neutral-900">
-            <div className="h-6 w-6 rounded bg-neutral-900 text-white flex items-center justify-center text-xs">D</div>
+      <footer className="relative z-10 border-t border-neutral-200 bg-white py-5 sm:py-6 px-4 sm:px-6 lg:px-10 xl:px-12 md:pr-28">
+        <div className="w-full flex flex-col md:flex-row items-center justify-between gap-6">
+          <Link
+            href="/"
+            onClick={(e) => {
+              e.preventDefault();
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            aria-label="DareToSend — back to top"
+            className="flex items-center gap-2 font-bold text-neutral-900 hover:opacity-80 transition-opacity cursor-pointer"
+          >
+            <DtsLogo size={26} variant="tile" />
             DareToSend
-          </div>
+          </Link>
           <div className="flex flex-wrap justify-center gap-6 sm:gap-8 text-sm font-medium text-neutral-500">
             <Link href="/legal/terms" target="_blank" rel="noopener noreferrer" className="hover:text-neutral-900 transition-colors">Terms of Service</Link>
             <Link href="/legal/privacy" target="_blank" rel="noopener noreferrer" className="hover:text-neutral-900 transition-colors">Privacy Policy</Link>

@@ -1,9 +1,9 @@
 "use client"
 import * as React from "react"
 import { motion } from "framer-motion"
-import { Loader2, CheckCircle2, XCircle, ShieldAlert } from "lucide-react"
+import { CheckCircle2, XCircle, ShieldAlert } from "lucide-react"
+import { DtsInlineLoader, DtsPageLoader } from "@/components/ui/DtsLoader"
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 
@@ -67,11 +67,7 @@ export default function AdminModerationPage() {
     }
 
     if (loading) {
-        return (
-            <div className="flex items-center justify-center h-[60vh]">
-                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-            </div>
-        )
+        return <DtsPageLoader />
     }
 
     return (
@@ -87,69 +83,62 @@ export default function AdminModerationPage() {
             </div>
 
             {items.length === 0 ? (
-                <Card>
-                    <CardContent className="flex flex-col items-center justify-center py-16 text-center">
-                        <div className="h-16 w-16 rounded-full bg-green-500/10 flex items-center justify-center mb-4">
-                            <CheckCircle2 className="h-8 w-8 text-green-500" />
-                        </div>
-                        <h2 className="text-lg font-semibold mb-1">All clear!</h2>
-                        <p className="text-sm text-muted-foreground">No messages pending review.</p>
-                    </CardContent>
-                </Card>
+                <div className="border-y border-border flex flex-col items-center justify-center py-16 text-center">
+                    <div className="h-14 w-14 rounded-full bg-green-500/10 flex items-center justify-center mb-4">
+                        <CheckCircle2 className="h-7 w-7 text-green-500" />
+                    </div>
+                    <h2 className="text-lg font-semibold mb-1">All clear!</h2>
+                    <p className="text-sm text-muted-foreground">No messages pending review.</p>
+                </div>
             ) : (
-                <div className="grid gap-4">
+                <div className="divide-y divide-border border-y border-border">
                     {items.map((item, i) => (
-                        <motion.div
+                        <motion.article
                             key={item.id}
                             initial={{ opacity: 0, y: 10 }}
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ delay: i * 0.05 }}
+                            className="py-5 space-y-4"
                         >
-                            <Card className="hover:border-primary/30 transition-colors">
-                                <CardHeader className="pb-3">
-                                    <div className="flex items-center justify-between">
-                                        <div className="flex items-center gap-2">
-                                            <ShieldAlert className="h-4 w-4 text-yellow-500" />
-                                            <CardTitle className="text-base">
-                                                {item.identityMode === "anonymous" ? "Anonymous" : item.displayName || "Named User"}
-                                            </CardTitle>
-                                            <Badge variant="outline" className="text-[10px] capitalize">{item.identityMode}</Badge>
-                                        </div>
-                                        <span className="text-xs text-muted-foreground">{formatDate(item.queuedAt)}</span>
-                                    </div>
-                                </CardHeader>
-                                <CardContent className="space-y-4">
-                                    <div className="p-4 rounded-lg bg-muted/30 border">
-                                        <p className="text-sm whitespace-pre-wrap">{item.content}</p>
-                                    </div>
-                                    <div className="flex items-center justify-end gap-2">
-                                        {actionLoading === item.messageId ? (
-                                            <Loader2 className="h-4 w-4 animate-spin" />
-                                        ) : (
-                                            <>
-                                                <Button
-                                                    variant="outline"
-                                                    size="sm"
-                                                    className="text-destructive hover:text-destructive"
-                                                    onClick={() => handleAction(item.messageId, "reject")}
-                                                >
-                                                    <XCircle className="h-4 w-4 mr-1" />
-                                                    Reject
-                                                </Button>
-                                                <Button
-                                                    size="sm"
-                                                    className="bg-green-600 hover:bg-green-700 text-white"
-                                                    onClick={() => handleAction(item.messageId, "approve")}
-                                                >
-                                                    <CheckCircle2 className="h-4 w-4 mr-1" />
-                                                    Approve
-                                                </Button>
-                                            </>
-                                        )}
-                                    </div>
-                                </CardContent>
-                            </Card>
-                        </motion.div>
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                <div className="flex flex-wrap items-center gap-2 min-w-0">
+                                    <ShieldAlert className="h-4 w-4 text-yellow-500" />
+                                    <h2 className="text-base font-semibold">
+                                        {item.identityMode === "anonymous" ? "Anonymous" : item.displayName || "Named User"}
+                                    </h2>
+                                    <Badge variant="outline" className="text-[10px] capitalize">{item.identityMode}</Badge>
+                                </div>
+                                <span className="text-xs text-muted-foreground">{formatDate(item.queuedAt)}</span>
+                            </div>
+                            <div className="p-4 rounded-lg bg-muted/30">
+                                <p className="text-sm whitespace-pre-wrap">{item.content}</p>
+                            </div>
+                            <div className="flex flex-wrap items-center justify-end gap-2">
+                                {actionLoading === item.messageId ? (
+                                    <DtsInlineLoader size={16} />
+                                ) : (
+                                    <>
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            className="text-destructive hover:text-destructive"
+                                            onClick={() => handleAction(item.messageId, "reject")}
+                                        >
+                                            <XCircle className="h-4 w-4 mr-1" />
+                                            Reject
+                                        </Button>
+                                        <Button
+                                            size="sm"
+                                            className="bg-green-600 hover:bg-green-700 text-white"
+                                            onClick={() => handleAction(item.messageId, "approve")}
+                                        >
+                                            <CheckCircle2 className="h-4 w-4 mr-1" />
+                                            Approve
+                                        </Button>
+                                    </>
+                                )}
+                            </div>
+                        </motion.article>
                     ))}
                 </div>
             )}

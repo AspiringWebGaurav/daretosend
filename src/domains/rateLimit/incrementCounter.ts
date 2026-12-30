@@ -9,6 +9,12 @@ class RateLimitError extends Error {
     }
 }
 
+export interface RateLimitQuota {
+    used: number;
+    remaining: number;
+    limit: number;
+}
+
 /**
  * Atomically increments the user's daily send counter.
  * Lazily resets the counter if it's a new UTC day.
@@ -20,16 +26,16 @@ class RateLimitError extends Error {
 export async function incrementCounter(
     senderId: string,
     limitOverride?: number
-): Promise<void> {
+): Promise<RateLimitQuota | null> {
     if (senderId === "anonymous_visitor") {
-        return; // Skip rate limiting for anonymous visitors to avoid USER_NOT_FOUND error
+        return null; // Skip rate limiting for anonymous visitors to avoid USER_NOT_FOUND error
     }
 
     const limit = limitOverride ?? RATE_LIMIT_PER_DAY;
     const todayUTC = new Date().toISOString().slice(0, 10);
     const userRef = adminDb.collection(COLLECTIONS.USERS).doc(senderId);
 
-    await adminDb.runTransaction(async (tx) => {
+    return await adminDb.runTransaction(async (tx) => {
         const snap = await tx.get(userRef);
         const data = snap.data();
 
@@ -40,11 +46,18 @@ export async function incrementCounter(
 
         if (currentCount >= limit) throw new RateLimitError();
 
+        const nextCount = currentCount + 1;
         tx.update(userRef, {
-            dailySendCount: currentCount + 1,
+            dailySendCount: nextCount,
             dailyResetDate: todayUTC,
             updatedAt: FieldValue.serverTimestamp(),
         });
+
+        return {
+            used: nextCount,
+            remaining: Math.max(0, limit - nextCount),
+            limit,
+        };
     });
 }
 

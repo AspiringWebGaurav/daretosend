@@ -1,6 +1,6 @@
 import { adminDb } from "@/lib/firebase/admin";
 import { COLLECTIONS } from "@/lib/constants";
-import { ok, notFound } from "@/lib/apiResponse";
+import { ok } from "@/lib/apiResponse";
 import { type NextRequest } from "next/server";
 
 /**
@@ -13,14 +13,33 @@ export async function GET(
     { params }: { params: Promise<{ username: string }> }
 ) {
     const { username } = await params;
-    if (!username) return notFound();
+    const normalized = (username || "").trim().toLowerCase();
+
+    // Zero-DB guard: reject invalid usernames / bot probes before touching Firestore
+    if (!normalized || !/^[a-z0-9_.-]{3,30}$/.test(normalized) || normalized.includes("..")) {
+        return new Response(JSON.stringify({ success: false, error: "Not found" }), {
+            status: 404,
+            headers: {
+                "Content-Type": "application/json",
+                "Cache-Control": "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400",
+            },
+        });
+    }
 
     const snap = await adminDb
         .collection(COLLECTIONS.USERNAMES)
-        .doc(username.toLowerCase())
+        .doc(normalized)
         .get();
 
-    if (!snap.exists) return notFound();
+    if (!snap.exists) {
+        return new Response(JSON.stringify({ success: false, error: "Not found" }), {
+            status: 404,
+            headers: {
+                "Content-Type": "application/json",
+                "Cache-Control": "public, max-age=30, s-maxage=120, stale-while-revalidate=300",
+            },
+        });
+    }
 
     const uid = snap.data()?.uid;
     let displayName = null;
@@ -35,7 +54,7 @@ export async function GET(
     return ok(
         {
             exists: true,
-            username: username.toLowerCase(),
+            username: normalized,
             displayName,
             uid: uid || null,
         },
