@@ -79,35 +79,6 @@ function base64UrlEncodeString(input: string): string {
     return base64UrlEncodeBytes(new TextEncoder().encode(input));
 }
 
-function pemToDerBytes(pem: string): ArrayBuffer {
-    const normalized = pem
-        .replace(/\\\\n/g, "\n")
-        .replace(/\\n/g, "\n")
-        .replace(/\\r/g, "")
-        .trim();
-    const hasBegin = normalized.includes("-----BEGIN");
-    const hasEnd = normalized.includes("-----END");
-    const clean = normalized
-        .replace(/-----BEGIN [A-Z0-9 ]+-----/g, "")
-        .replace(/-----END [A-Z0-9 ]+-----/g, "")
-        .replace(/[^A-Za-z0-9+/=]/g, "");
-    const binary = atob(clean);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) {
-        bytes[i] = binary.charCodeAt(i);
-    }
-    if (bytes.length < 100 || !hasBegin || !hasEnd) {
-        console.error("[rest.ts] Unexpected PEM shape:", {
-            rawLen: pem.length,
-            cleanLen: clean.length,
-            derLen: bytes.length,
-            hasBegin,
-            hasEnd,
-        });
-    }
-    return bytes.buffer;
-}
-
 function stripWrappingQuotes(value: string | undefined): string {
     if (!value) return "";
     let v = value.trim();
@@ -120,29 +91,73 @@ function stripWrappingQuotes(value: string | undefined): string {
     return v.trim();
 }
 
+function base64ToDerBytes(cleanBase64: string): Uint8Array {
+    const binary = atob(cleanBase64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+    }
+    return bytes;
+}
+
 function getServiceAccountEnv(): {
     projectId: string;
     clientEmail: string;
-    privateKey: string;
+    derBytes: Uint8Array;
+    keySource: "b64" | "pem";
+    cleanLen: number;
 } {
     const projectId = stripWrappingQuotes(process.env.FIREBASE_PROJECT_ID);
     const clientEmail = stripWrappingQuotes(process.env.FIREBASE_CLIENT_EMAIL);
-    const privateKey = stripWrappingQuotes(process.env.FIREBASE_PRIVATE_KEY)
-        .replace(/\\n/g, "\n")
-        .trim();
+    const rawB64 = stripWrappingQuotes(process.env.FIREBASE_PRIVATE_KEY_B64);
 
-    if (!projectId || !clientEmail || !privateKey) {
+    if (!projectId || !clientEmail) {
         throw new Error(
             "Missing Firebase Admin SDK environment variables. " +
-                "Ensure FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, and FIREBASE_PRIVATE_KEY are set."
+                "Ensure FIREBASE_PROJECT_ID and FIREBASE_CLIENT_EMAIL are set."
         );
     }
 
-    return { projectId, clientEmail, privateKey };
+    if (rawB64) {
+        const clean = rawB64.replace(/\s+/g, "");
+        return {
+            projectId,
+            clientEmail,
+            derBytes: base64ToDerBytes(clean),
+            keySource: "b64",
+            cleanLen: clean.length,
+        };
+    }
+
+    const rawPem = stripWrappingQuotes(process.env.FIREBASE_PRIVATE_KEY)
+        .replace(/\\\\n/g, "\n")
+        .replace(/\\n/g, "\n")
+        .replace(/\\r/g, "")
+        .trim();
+
+    if (!rawPem) {
+        throw new Error(
+            "Missing Firebase Admin SDK environment variables. " +
+                "Ensure FIREBASE_PRIVATE_KEY_B64 or FIREBASE_PRIVATE_KEY is set."
+        );
+    }
+
+    const clean = rawPem
+        .replace(/-----BEGIN [A-Z0-9 ]+-----/g, "")
+        .replace(/-----END [A-Z0-9 ]+-----/g, "")
+        .replace(/[^A-Za-z0-9+/=]/g, "");
+
+    return {
+        projectId,
+        clientEmail,
+        derBytes: base64ToDerBytes(clean),
+        keySource: "pem",
+        cleanLen: clean.length,
+    };
 }
 
 async function mintAccessToken(): Promise<{ accessToken: string; projectId: string }> {
-    const { projectId, clientEmail, privateKey } = getServiceAccountEnv();
+    const { projectId, clientEmail, derBytes, keySource, cleanLen } = getServiceAccountEnv();
 
     const nowSec = Math.floor(Date.now() / 1000);
     const header = base64UrlEncodeString(JSON.stringify({ alg: "RS256", typ: "JWT" }));
@@ -158,13 +173,27 @@ async function mintAccessToken(): Promise<{ accessToken: string; projectId: stri
     );
 
     const unsignedJwt = `${header}.${payload}`;
-    const cryptoKey = await crypto.subtle.importKey(
-        "pkcs8",
-        pemToDerBytes(privateKey),
-        { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
-        false,
-        ["sign"]
-    );
+    let cryptoKey: CryptoKey;
+    try {
+        cryptoKey = await crypto.subtle.importKey(
+            "pkcs8",
+            derBytes.buffer as ArrayBuffer,
+            { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+            false,
+            ["sign"]
+        );
+    } catch (err) {
+        const headHex4 = Array.from(derBytes.slice(0, 4))
+            .map((b) => b.toString(16).padStart(2, "0"))
+            .join(" ");
+        console.error("[rest.ts] importKey failed:", {
+            source: keySource,
+            cleanLen,
+            derLen: derBytes.length,
+            headHex4,
+        });
+        throw err;
+    }
 
     const signature = await crypto.subtle.sign(
         "RSASSA-PKCS1-v1_5",
