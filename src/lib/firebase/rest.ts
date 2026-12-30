@@ -103,12 +103,14 @@ function base64ToDerBytes(cleanBase64: string): Uint8Array {
 function getServiceAccountEnv(): {
     projectId: string;
     clientEmail: string;
-    derBytes: Uint8Array;
-    keySource: "b64" | "pem";
+    jwk?: JsonWebKey;
+    derBytes?: Uint8Array;
+    keySource: "jwk" | "b64" | "pem";
     cleanLen: number;
 } {
     const projectId = stripWrappingQuotes(process.env.FIREBASE_PROJECT_ID);
     const clientEmail = stripWrappingQuotes(process.env.FIREBASE_CLIENT_EMAIL);
+    const rawJwk = stripWrappingQuotes(process.env.FIREBASE_PRIVATE_KEY_JWK);
     const rawB64 = stripWrappingQuotes(process.env.FIREBASE_PRIVATE_KEY_B64);
 
     if (!projectId || !clientEmail) {
@@ -116,6 +118,17 @@ function getServiceAccountEnv(): {
             "Missing Firebase Admin SDK environment variables. " +
                 "Ensure FIREBASE_PROJECT_ID and FIREBASE_CLIENT_EMAIL are set."
         );
+    }
+
+    if (rawJwk) {
+        const jwk = JSON.parse(rawJwk) as JsonWebKey;
+        return {
+            projectId,
+            clientEmail,
+            jwk,
+            keySource: "jwk",
+            cleanLen: rawJwk.length,
+        };
     }
 
     if (rawB64) {
@@ -138,7 +151,7 @@ function getServiceAccountEnv(): {
     if (!rawPem) {
         throw new Error(
             "Missing Firebase Admin SDK environment variables. " +
-                "Ensure FIREBASE_PRIVATE_KEY_B64 or FIREBASE_PRIVATE_KEY is set."
+                "Ensure FIREBASE_PRIVATE_KEY_JWK, FIREBASE_PRIVATE_KEY_B64, or FIREBASE_PRIVATE_KEY is set."
         );
     }
 
@@ -157,7 +170,7 @@ function getServiceAccountEnv(): {
 }
 
 async function mintAccessToken(): Promise<{ accessToken: string; projectId: string }> {
-    const { projectId, clientEmail, derBytes, keySource, cleanLen } = getServiceAccountEnv();
+    const { projectId, clientEmail, jwk, derBytes, keySource, cleanLen } = getServiceAccountEnv();
 
     const nowSec = Math.floor(Date.now() / 1000);
     const header = base64UrlEncodeString(JSON.stringify({ alg: "RS256", typ: "JWT" }));
@@ -175,21 +188,37 @@ async function mintAccessToken(): Promise<{ accessToken: string; projectId: stri
     const unsignedJwt = `${header}.${payload}`;
     let cryptoKey: CryptoKey;
     try {
-        cryptoKey = await crypto.subtle.importKey(
-            "pkcs8",
-            derBytes.buffer as ArrayBuffer,
-            { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
-            false,
-            ["sign"]
-        );
+        if (jwk) {
+            cryptoKey = await crypto.subtle.importKey(
+                "jwk",
+                jwk,
+                { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+                false,
+                ["sign"]
+            );
+        } else {
+            const bytes = derBytes!;
+            const sliced = bytes.buffer.slice(
+                bytes.byteOffset,
+                bytes.byteOffset + bytes.byteLength
+            ) as ArrayBuffer;
+            cryptoKey = await crypto.subtle.importKey(
+                "pkcs8",
+                sliced,
+                { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+                false,
+                ["sign"]
+            );
+        }
     } catch (err) {
-        const headHex4 = Array.from(derBytes.slice(0, 4))
+        const bytes = derBytes ?? new Uint8Array();
+        const headHex4 = Array.from(bytes.slice(0, 4))
             .map((b) => b.toString(16).padStart(2, "0"))
             .join(" ");
         console.error("[rest.ts] importKey failed:", {
             source: keySource,
             cleanLen,
-            derLen: derBytes.length,
+            derLen: bytes.length,
             headHex4,
         });
         throw err;
