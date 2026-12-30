@@ -80,14 +80,30 @@ function base64UrlEncodeString(input: string): string {
 }
 
 function pemToDerBytes(pem: string): ArrayBuffer {
-    const clean = pem
+    const normalized = pem
+        .replace(/\\\\n/g, "\n")
+        .replace(/\\n/g, "\n")
+        .replace(/\\r/g, "")
+        .trim();
+    const hasBegin = normalized.includes("-----BEGIN");
+    const hasEnd = normalized.includes("-----END");
+    const clean = normalized
         .replace(/-----BEGIN [A-Z0-9 ]+-----/g, "")
         .replace(/-----END [A-Z0-9 ]+-----/g, "")
-        .replace(/\s+/g, "");
+        .replace(/[^A-Za-z0-9+/=]/g, "");
     const binary = atob(clean);
     const bytes = new Uint8Array(binary.length);
     for (let i = 0; i < binary.length; i++) {
         bytes[i] = binary.charCodeAt(i);
+    }
+    if (bytes.length < 100 || !hasBegin || !hasEnd) {
+        console.error("[rest.ts] Unexpected PEM shape:", {
+            rawLen: pem.length,
+            cleanLen: clean.length,
+            derLen: bytes.length,
+            hasBegin,
+            hasEnd,
+        });
     }
     return bytes.buffer;
 }
