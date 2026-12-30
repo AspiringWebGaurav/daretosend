@@ -1,8 +1,0 @@
-{
-  "name": "node-domexception",
-  "version": "1.0.0",
-  "description": "Local zero-dependency shim delegating to Node's native globalThis.DOMException",
-  "main": "index.js",
-  "types": "index.d.ts",
-  "license": "MIT"
-}
