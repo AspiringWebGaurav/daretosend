@@ -179,7 +179,7 @@ async function mintAccessToken(): Promise<{ accessToken: string; projectId: stri
             iss: clientEmail,
             sub: clientEmail,
             aud: "https://oauth2.googleapis.com/token",
-            scope: "https://www.googleapis.com/auth/datastore",
+            scope: "https://www.googleapis.com/auth/cloud-platform",
             iat: nowSec,
             exp: nowSec + 3600,
         })
@@ -271,6 +271,14 @@ export async function getAccessToken(): Promise<{ accessToken: string; projectId
         });
     }
     return inflightTokenPromise;
+}
+
+export async function getGoogleOAuthAccessToken(): Promise<{ access_token: string; expires_in: number }> {
+    const { accessToken } = await getAccessToken();
+    const remainingSec = cachedToken
+        ? Math.max(60, Math.floor((cachedToken.expiresAtMs - Date.now()) / 1000))
+        : 3540;
+    return { access_token: accessToken, expires_in: remainingSec };
 }
 
 // ---------------------------------------------------------------------------
