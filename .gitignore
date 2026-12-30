@@ -25,6 +25,15 @@ test-screenshots/
 .DS_Store
 Thumbs.db
 *.pem
+*.key
+*.p12
+serviceAccountKey*.json
+
+# AI / local scratch
+.agents/
+.gemini/
+.claude/
+scratch/
 
 # IDEs
 .vscode/
@@ -38,7 +47,10 @@ yarn-error.log*
 *.log
 
 # env files (can opt-in for committing if needed)
-.env*
+.env
+.env.*
+*.env
+.env*.local
 !.env.example
 .env.local
 .env.development.local
