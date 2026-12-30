@@ -56,8 +56,10 @@ export default function PublicProfilePage() {
     const [error, setError] = React.useState<string | null>(null)
     const [moderationWarning, setModerationWarning] = React.useState<string | null>(null)
     const [profileExists, setProfileExists] = React.useState<boolean | null>(null)
+    const [profileError, setProfileError] = React.useState<string | null>(null)
     const [profileDisplayName, setProfileDisplayName] = React.useState<string | null>(null)
     const [checking, setChecking] = React.useState(true)
+    const [checkAttempt, setCheckAttempt] = React.useState(0)
 
     // Isolated Feedback Auth State
     const [feedbackAuthActive, setFeedbackAuthActive] = React.useState(false)
@@ -190,6 +192,8 @@ export default function PublicProfilePage() {
     React.useEffect(() => {
         let cancelled = false
         async function checkProfile() {
+            setChecking(true)
+            setProfileError(null)
             try {
                 const res = await fetch(`/api/users/check/${encodeURIComponent(username)}`)
                 if (cancelled) return
@@ -200,11 +204,19 @@ export default function PublicProfilePage() {
                     if (data.data?.displayName) {
                         setProfileDisplayName(data.data.displayName)
                     }
-                } else {
+                } else if (res.status === 404) {
                     setProfileExists(false)
+                } else if (res.status === 429) {
+                    setProfileError("Too many requests right now. Please wait a moment and try again.")
+                } else if (res.status === 403) {
+                    setProfileError("Access check interrupted. Please refresh or try again.")
+                } else {
+                    setProfileError("We couldn't load this profile right now. Please try again.")
                 }
             } catch {
-                if (!cancelled) setProfileExists(false)
+                if (!cancelled) {
+                    setProfileError("Connection error while checking this profile. Please try again.")
+                }
             } finally {
                 if (!cancelled) setChecking(false)
             }
@@ -213,7 +225,7 @@ export default function PublicProfilePage() {
         return () => {
             cancelled = true
         }
-    }, [username])
+    }, [username, checkAttempt])
 
     // Auto-restore feedback session from Firebase Auth + sessionStorage on refresh
     React.useEffect(() => {
@@ -415,6 +427,67 @@ export default function PublicProfilePage() {
 
     if (checking) {
         return <DtsPageLoader className="min-h-dvh bg-background" size="lg" />
+    }
+
+    if (profileError) {
+        return (
+            <div className="min-h-dvh flex flex-col bg-background text-foreground selection:bg-primary selection:text-primary-foreground overflow-x-clip">
+                <header className="h-16 sm:h-20 w-full px-4 sm:px-6 lg:px-10 xl:px-12 flex items-center justify-between border-b border-border/60 shrink-0">
+                    <Link href="/" className="flex items-center gap-2 font-bold tracking-tight text-lg sm:text-xl text-foreground hover:opacity-80 transition-opacity">
+                        <DtsLogo size={32} variant="tile" />
+                        DareToSend
+                    </Link>
+                    <Link href="/login">
+                        <Button variant="secondary" size="sm" className="rounded-full px-5 font-semibold">
+                            Sign in
+                        </Button>
+                    </Link>
+                </header>
+
+                <main className="flex-1 flex flex-col items-center justify-center px-4 sm:px-6 py-16 sm:py-24 relative">
+                    <motion.div
+                        initial={{ opacity: 0, y: 16 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.45, ease: "easeOut" }}
+                        className="relative z-10 w-full max-w-xl text-center space-y-6"
+                    >
+                        <div className="space-y-3">
+                            <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-foreground">
+                                Couldn&apos;t Load Profile
+                            </h1>
+                            <p className="text-base sm:text-lg text-muted-foreground max-w-md mx-auto leading-relaxed break-words">
+                                {profileError}
+                            </p>
+                        </div>
+                        <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-4">
+                            <Button
+                                size="lg"
+                                className="w-full sm:w-auto rounded-full px-8 h-12 text-base font-semibold"
+                                onClick={() => setCheckAttempt((n) => n + 1)}
+                            >
+                                Try Again
+                            </Button>
+                            <Link href="/" className="w-full sm:w-auto">
+                                <Button variant="outline" size="lg" className="w-full sm:w-auto rounded-full px-8 h-12 text-base font-medium">
+                                    Back to Home
+                                </Button>
+                            </Link>
+                        </div>
+                    </motion.div>
+                </main>
+
+                <footer className="border-t border-border/60 py-6 px-4 sm:px-6 lg:px-10 xl:px-12 mt-auto">
+                    <div className="w-full flex flex-col sm:flex-row items-center justify-between gap-3 text-xs font-medium text-muted-foreground">
+                        <span>© {new Date().getFullYear()} DareToSend.</span>
+                        <div className="flex items-center gap-5">
+                            <Link href="/" className="hover:text-foreground transition-colors">Home</Link>
+                            <Link href="/legal/terms" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors">Terms</Link>
+                            <Link href="/legal/privacy" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors">Privacy</Link>
+                        </div>
+                    </div>
+                </footer>
+            </div>
+        )
     }
 
     if (profileExists === false) {

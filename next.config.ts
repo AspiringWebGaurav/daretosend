@@ -13,7 +13,6 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: projectRoot,
   },
-  serverExternalPackages: ["firebase-admin"],
   experimental: {
     optimizePackageImports: ["lucide-react", "framer-motion", "date-fns"],
   },
