@@ -174,7 +174,13 @@ export default function PublicProfilePage() {
             if (res.ok) {
                 const data = await res.json()
                 setHistory(data.data?.messages ?? [])
+            } else if (res.status === 401) {
+                setHistory([])
+                setFeedbackAuthActive(false)
+                setSessionExpired(true)
+                sessionStorage.removeItem(`daretosend_feedback_auth_${username}`)
             } else {
+                console.error("Failed to fetch sent history:", res.status)
                 setHistory([])
             }
         } catch {
@@ -239,11 +245,18 @@ export default function PublicProfilePage() {
             const restore = async () => {
                 try {
                     const idToken = await feedbackUser.getIdToken()
-                    await fetch('/api/auth/session', {
+                    const sessionRes = await fetch('/api/auth/session', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ idToken, authContext: "feedback" }),
                     })
+                    if (!sessionRes.ok) {
+                        const errBody = await sessionRes.json().catch(() => null)
+                        console.error("Failed to restore feedback session cookie:", sessionRes.status, errBody)
+                        sessionStorage.removeItem(`daretosend_feedback_auth_${username}`)
+                        setFeedbackAuthActive(false)
+                        return
+                    }
                     const meRes = await fetch('/api/users/me', {
                         headers: { 'x-auth-context': 'feedback' }
                     })
@@ -280,11 +293,16 @@ export default function PublicProfilePage() {
             const provider = new GoogleAuthProvider()
             const result = await signInWithPopup(feedbackAuth, provider)
             const idToken = await result.user.getIdToken()
-            await fetch('/api/auth/session', {
+            const sessionRes = await fetch('/api/auth/session', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ idToken, authContext: "feedback" }),
             })
+            if (!sessionRes.ok) {
+                const errBody = await sessionRes.json().catch(() => null)
+                console.error("Feedback session creation failed:", sessionRes.status, errBody)
+                throw new Error(errBody?.error || "Could not start your session. Please try signing in again.")
+            }
 
             // After auth session is established, look up our profile username
             const meRes = await fetch('/api/users/me', {

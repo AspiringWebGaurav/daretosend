@@ -57,7 +57,21 @@ export async function POST(req: NextRequest) {
         });
 
         return response;
-    } catch {
+    } catch (error: unknown) {
+        const e = error as { code?: string; name?: string; message?: string };
+        console.error("[api/auth/session] POST failed:", {
+            code: e?.code,
+            name: e?.name,
+            message: e?.message ?? String(error),
+        });
+        const isConfigError =
+            typeof e?.message === "string" &&
+            (e.message.includes("Missing Firebase Admin") ||
+                e.message.includes("Failed to parse private key") ||
+                e.message.includes("Invalid PEM"));
+        if (isConfigError) {
+            return err("Authentication service misconfigured", 500);
+        }
         return unauthorized();
     }
 }

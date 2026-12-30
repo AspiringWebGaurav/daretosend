@@ -22,6 +22,41 @@ import {
 let _app: App | null = null;
 let _auth: Auth | null = null;
 
+function stripWrappingQuotes(value: string | undefined): string {
+    if (!value) return "";
+    let v = value.trim();
+    if (
+        (v.startsWith('"') && v.endsWith('"')) ||
+        (v.startsWith("'") && v.endsWith("'"))
+    ) {
+        v = v.slice(1, -1);
+    }
+    return v.trim();
+}
+
+function normalizePrivateKey(): { privateKey: string; source: "pem" | "b64" | "missing" } {
+    const rawPem = stripWrappingQuotes(process.env.FIREBASE_PRIVATE_KEY)
+        .replace(/\\\\n/g, "\n")
+        .replace(/\\n/g, "\n")
+        .replace(/\\r/g, "")
+        .trim();
+
+    if (rawPem && rawPem.includes("PRIVATE KEY")) {
+        return { privateKey: rawPem, source: "pem" };
+    }
+
+    const rawB64 = stripWrappingQuotes(process.env.FIREBASE_PRIVATE_KEY_B64).replace(/\s+/g, "");
+    if (rawB64) {
+        const lines = rawB64.match(/.{1,64}/g) ?? [rawB64];
+        return {
+            privateKey: `-----BEGIN PRIVATE KEY-----\n${lines.join("\n")}\n-----END PRIVATE KEY-----\n`,
+            source: "b64",
+        };
+    }
+
+    return { privateKey: rawPem, source: rawPem ? "pem" : "missing" };
+}
+
 function getAdminApp(): App {
     if (_app) return _app;
     if (getApps().length > 0) {
@@ -29,20 +64,34 @@ function getAdminApp(): App {
         return _app;
     }
 
-    const projectId = process.env.FIREBASE_PROJECT_ID;
-    const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
-    const privateKey = process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, "\n");
+    const projectId = stripWrappingQuotes(process.env.FIREBASE_PROJECT_ID);
+    const clientEmail = stripWrappingQuotes(process.env.FIREBASE_CLIENT_EMAIL);
+    const { privateKey, source } = normalizePrivateKey();
 
     if (!projectId || !clientEmail || !privateKey) {
+        console.error("[admin.ts] Missing Firebase Admin env vars:", {
+            hasProjectId: Boolean(projectId),
+            hasClientEmail: Boolean(clientEmail),
+            keySource: source,
+        });
         throw new Error(
             "Missing Firebase Admin SDK environment variables. " +
-                "Ensure FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, and FIREBASE_PRIVATE_KEY are set."
+                "Ensure FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, and FIREBASE_PRIVATE_KEY (or FIREBASE_PRIVATE_KEY_B64) are set."
         );
     }
 
-    _app = initializeApp({
-        credential: cert({ projectId, clientEmail, privateKey }),
-    });
+    try {
+        _app = initializeApp({
+            credential: cert({ projectId, clientEmail, privateKey }),
+        });
+    } catch (e) {
+        console.error("[admin.ts] initializeApp failed:", {
+            keySource: source,
+            keyLen: privateKey.length,
+            error: e instanceof Error ? e.message : String(e),
+        });
+        throw e;
+    }
     return _app;
 }
 

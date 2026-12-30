@@ -24,7 +24,13 @@ export async function getSessionUser(): Promise<SessionUser | null> {
 
         const decoded = await adminAuth.verifySessionCookie(sessionCookie, true);
         return decoded as SessionUser;
-    } catch {
+    } catch (error: unknown) {
+        const e = error as { code?: string; name?: string; message?: string };
+        console.error("[getSessionUser] verifySessionCookie failed:", {
+            code: e?.code,
+            name: e?.name,
+            message: e?.message ?? String(error),
+        });
         return null;
     }
 }

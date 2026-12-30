@@ -96,7 +96,11 @@ function LoginContent() {
                     startRouteLoader(); router.push(returnTo ? decodeURIComponent(returnTo) : '/dashboard')
                 }
             } else {
-                startRouteLoader(); router.push(returnTo ? decodeURIComponent(returnTo) : '/dashboard')
+                const errBody = await res.json().catch(() => null)
+                console.error("Session creation failed:", res.status, errBody)
+                setIsRedirecting(false)
+                setIsLoading(false)
+                setError(errBody?.error || "Could not start your session. Please try signing in again.")
             }
         } catch (err: unknown) {
             console.error("Login Error:", err)
