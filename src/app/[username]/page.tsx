@@ -591,32 +591,47 @@ export default function PublicProfilePage() {
                             initial={{ scale: 0.95, opacity: 0, y: 20 }}
                             animate={{ scale: 1, opacity: 1, y: 0 }}
                             exit={{ scale: 0.95, opacity: 0, y: 20 }}
-                            className="w-full max-w-md bg-card border border-border/50 shadow-2xl rounded-3xl p-6 sm:p-8 relative overflow-hidden ring-1 ring-border/20 max-h-[90dvh] overflow-y-auto"
+                            className="w-full max-w-md bg-card border border-border/50 shadow-2xl rounded-3xl p-5 sm:p-8 relative overflow-hidden ring-1 ring-border/20 max-h-[90dvh] overflow-y-auto overscroll-contain"
                         >
-                            <h2 className="text-2xl font-bold mb-2">Login to Send</h2>
-                            <p className="text-muted-foreground mb-8 leading-relaxed">
+                            <div className="flex items-start justify-between gap-3 mb-2">
+                                <h2 className="text-xl sm:text-2xl font-bold min-w-0">Login to Send</h2>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setShowAuthModal(false)
+                                        setError(null)
+                                    }}
+                                    disabled={isAuthLoading}
+                                    className="shrink-0 min-h-[40px] px-2 -mt-1 -mr-2 text-sm text-muted-foreground hover:text-foreground transition-colors rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                                >
+                                    Cancel
+                                </button>
+                            </div>
+                            <p className="text-sm sm:text-base text-muted-foreground mb-6 sm:mb-8 leading-relaxed">
                                 To prevent abuse, you must be logged in to send messages.
                                 <br />Your identity will remain <strong className="text-foreground">{isIncognito ? "anonymous" : "visible"}</strong> to the recipient based on your selection.
                             </p>
 
                             {error && (
-                                <div className="mb-6 p-4 rounded-xl bg-destructive/10 text-destructive text-sm flex items-start gap-3 border border-destructive/20">
+                                <div className="mb-6 p-3.5 sm:p-4 rounded-xl bg-destructive/10 text-destructive text-sm flex items-start gap-3 border border-destructive/20 break-words">
                                     <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
-                                    <p>{error}</p>
+                                    <p className="min-w-0">{error}</p>
                                 </div>
                             )}
 
                             {feedbackUser ? (
-                                <div className="space-y-4">
+                                <div className="space-y-3 sm:space-y-4">
                                     <Button
                                         onClick={() => handleIsolatedAuth(false)}
                                         disabled={isAuthLoading}
-                                        className="w-full h-12 rounded-xl font-medium text-base shadow-md group relative overflow-hidden"
+                                        className="w-full min-h-12 h-auto py-3 px-4 rounded-xl font-medium text-sm sm:text-base shadow-md group relative overflow-hidden whitespace-normal break-words text-center"
                                     >
                                         {isAuthLoading ? <DtsInlineLoader size={20} /> : (
                                             <>
                                                 <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300 ease-out" />
-                                                Continue as {feedbackUser.email || feedbackUser.displayName}
+                                                <span className="relative z-10 break-all sm:break-normal">
+                                                    Continue as {feedbackUser.email || feedbackUser.displayName}
+                                                </span>
                                             </>
                                         )}
                                     </Button>
@@ -624,7 +639,7 @@ export default function PublicProfilePage() {
                                         type="button"
                                         onClick={() => handleIsolatedAuth(true)}
                                         disabled={isAuthLoading}
-                                        className="w-full text-center text-sm text-muted-foreground hover:text-foreground transition-colors font-medium outline-none focus-visible:ring-2 focus-visible:ring-primary/50 rounded-md py-1"
+                                        className="w-full min-h-[44px] text-center text-sm text-muted-foreground hover:text-foreground transition-colors font-medium outline-none focus-visible:ring-2 focus-visible:ring-primary/50 rounded-md py-2"
                                     >
                                         Use a different account
                                     </button>
@@ -633,23 +648,11 @@ export default function PublicProfilePage() {
                                 <Button
                                     onClick={() => handleIsolatedAuth(true)}
                                     disabled={isAuthLoading}
-                                    className="w-full h-12 rounded-xl font-medium text-base shadow-md hover:shadow-lg transition-all"
+                                    className="w-full min-h-12 rounded-xl font-medium text-sm sm:text-base shadow-md hover:shadow-lg transition-all"
                                 >
                                     {isAuthLoading ? <DtsInlineLoader size={20} /> : "Sign in with Google"}
                                 </Button>
                             )}
-
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setShowAuthModal(false)
-                                    setError(null)
-                                }}
-                                disabled={isAuthLoading}
-                                className="absolute top-6 right-6 text-muted-foreground hover:text-foreground transition-colors p-1 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
-                            >
-                                Cancel
-                            </button>
                         </motion.div>
                     </motion.div>
                 )}
@@ -756,21 +759,21 @@ export default function PublicProfilePage() {
             </AnimatePresence>
 
             {/* Top Navbar */}
-            <header className="h-14 sm:h-16 w-full px-4 sm:px-6 lg:px-10 xl:px-12 flex items-center justify-between shrink-0 relative z-10 border-b border-border/50">
-                <Link href="/" className="flex items-center gap-2 font-bold tracking-tight text-base sm:text-lg text-foreground hover:opacity-80 transition-opacity">
+            <header className="min-h-14 sm:min-h-16 w-full px-4 sm:px-6 lg:px-10 xl:px-12 pt-[env(safe-area-inset-top)] flex items-center justify-between gap-2 shrink-0 relative z-10 border-b border-border/50">
+                <Link href="/" className="flex items-center gap-2 font-bold tracking-tight text-base sm:text-lg text-foreground hover:opacity-80 transition-opacity min-w-0 shrink">
                     <DtsLogo size={30} variant="tile" />
-                    DareToSend
+                    <span className="truncate">DareToSend</span>
                 </Link>
-                <div className="flex items-center gap-4 md:gap-6">
-                    <div className="text-sm font-mono text-muted-foreground hidden lg:block rounded-full bg-muted/40 px-3 py-1 border border-border/50">
+                <div className="flex items-center gap-2 sm:gap-4 md:gap-6 shrink-0">
+                    <div className="text-xs xl:text-sm font-mono text-muted-foreground hidden lg:block rounded-full bg-muted/40 px-3 py-1 border border-border/50 whitespace-nowrap">
                         SECURE • ANONYMOUS • ENCRYPTED
                     </div>
 
                     {isAuthLoading || restoringSession ? (
-                        <div className="h-9 w-24 bg-muted animate-pulse rounded-full" />
+                        <div className="h-9 w-20 sm:w-24 bg-muted animate-pulse rounded-full" />
                     ) : (
                         feedbackAuthActive ? (
-                            <Button variant="ghost" size="sm" className="rounded-full px-5 font-semibold text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-all" onClick={async () => {
+                            <Button variant="ghost" size="sm" className="rounded-full min-h-[40px] px-3 sm:px-5 font-semibold text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-all" onClick={async () => {
                                 setFeedbackAuthActive(false)
                                 setMyUsername(null)
                                 setMessage("")
@@ -781,11 +784,11 @@ export default function PublicProfilePage() {
                                 await signOut(feedbackAuth)
                                 await fetch('/api/auth/session?authContext=feedback', { method: 'DELETE' })
                             }}>
-                                <LogOut className="w-4 h-4 mr-2" />
-                                Logout
+                                <LogOut className="w-4 h-4 sm:mr-2 shrink-0" />
+                                <span className="hidden xs:inline sm:inline ml-1.5 sm:ml-0">Logout</span>
                             </Button>
                         ) : (
-                            <Button variant="secondary" size="sm" className="rounded-full px-5 font-semibold shadow-sm" onClick={() => setShowAuthModal(true)}>
+                            <Button variant="secondary" size="sm" className="rounded-full min-h-[40px] px-4 sm:px-5 font-semibold shadow-sm" onClick={() => setShowAuthModal(true)}>
                                 Login
                             </Button>
                         )
@@ -794,7 +797,7 @@ export default function PublicProfilePage() {
             </header>
 
             {/* Middle Content 60/40 Split */}
-            <main className="flex-1 w-full px-4 sm:px-6 lg:px-10 xl:px-12 py-4 sm:py-6 relative z-10 lg:min-h-0">
+            <main className="flex-1 w-full px-4 sm:px-6 lg:px-10 xl:px-12 py-5 sm:py-6 relative z-10 lg:min-h-0">
                 <div className="grid grid-cols-1 lg:grid-cols-[60fr_40fr] gap-8 lg:gap-12 items-stretch lg:h-full">
 
                     {/* Left Column (60%): Composer */}
@@ -805,7 +808,7 @@ export default function PublicProfilePage() {
                         className="flex flex-col lg:h-full min-w-0 lg:min-h-0"
                     >
                         <div className="space-y-2 shrink-0 mb-4 sm:mb-5">
-                            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight leading-[1.08]">
+                            <h1 className="text-[1.75rem] sm:text-4xl lg:text-5xl font-extrabold tracking-tight leading-[1.1] break-words [text-wrap:balance]">
                                 Send feedback to <br />
                                 <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-purple-500">
                                     {profileDisplayName ? profileDisplayName : `@${username}`}
@@ -818,32 +821,30 @@ export default function PublicProfilePage() {
 
                         <div ref={composerRef} className="min-h-[260px] lg:min-h-0 lg:flex-1 flex flex-col relative border-t border-border/60 pt-4">
                             {restoringSession ? (
-                                <div className="flex flex-col h-full w-full p-6 animate-pulse">
-                                    <div className="flex-1 bg-muted/50 rounded-2xl mb-4" />
-                                    <div className="h-4 w-64 bg-muted/50 rounded-full mb-6 mx-3" />
-                                    <div className="flex items-center justify-between px-0 py-2 border-t border-border/30">
-                                        <div className="h-10 w-48 bg-muted/50 rounded-xl" />
-                                        <div className="h-12 w-36 bg-muted/50 rounded-xl" />
+                                <div className="flex flex-col h-full w-full p-4 sm:p-6 animate-pulse">
+                                    <div className="flex-1 min-h-[140px] bg-muted/50 rounded-2xl mb-4" />
+                                    <div className="h-4 w-48 sm:w-64 max-w-full bg-muted/50 rounded-full mb-6" />
+                                    <div className="flex flex-wrap items-center justify-between gap-3 py-2 border-t border-border/30">
+                                        <div className="h-10 w-44 sm:w-48 bg-muted/50 rounded-xl" />
+                                        <div className="h-11 w-32 sm:w-36 bg-muted/50 rounded-xl" />
                                     </div>
                                 </div>
                             ) : feedbackAuthActive && myUsername === username ? (
-                                <div className="absolute inset-0 z-20 bg-card flex flex-col items-center justify-center p-8 text-center" >
-                                    <div className="h-16 w-16 rounded-full bg-destructive/10 border border-destructive/20 flex items-center justify-center mb-6">
-                                        <AlertTriangle className="h-8 w-8 text-destructive" />
+                                <div className="flex-1 min-h-[280px] sm:min-h-[320px] flex flex-col items-center justify-center px-3 py-8 sm:p-8 text-center">
+                                    <div className="h-14 w-14 sm:h-16 sm:w-16 rounded-full bg-destructive/10 border border-destructive/20 flex items-center justify-center mb-5 sm:mb-6">
+                                        <AlertTriangle className="h-7 w-7 sm:h-8 sm:w-8 text-destructive" />
                                     </div>
-                                    <h3 className="text-2xl font-bold mb-2 text-foreground">Self-Send Restricted</h3>
-                                    <p className="text-muted-foreground max-w-sm mb-8">
+                                    <h3 className="text-xl sm:text-2xl font-bold mb-2 text-foreground">Self-Send Restricted</h3>
+                                    <p className="text-sm sm:text-base text-muted-foreground max-w-sm mb-6 sm:mb-8 leading-relaxed">
                                         You cannot send feedback to your own profile. This space is intended for collecting messages from others.
                                     </p>
-                                    <Link href="/dashboard">
-                                        <Button className="rounded-full px-8 shadow-sm h-11">
+                                    <Link href="/dashboard" className="w-full sm:w-auto">
+                                        <Button className="w-full sm:w-auto rounded-full px-8 shadow-sm min-h-[44px] h-11 font-semibold">
                                             Go to your dashboard
                                         </Button>
                                     </Link>
                                 </div>
-                            ) : null}
-
-                            {!restoringSession && (
+                            ) : (
                                 <form onSubmit={handleSubmit} className="relative z-10 flex flex-col h-full w-full">
                                     {/* Hidden honeypot field to silently trap spam bots */}
                                     <input
@@ -872,25 +873,25 @@ export default function PublicProfilePage() {
                                         />
 
                                         {/* Identity Mode Helper Text */}
-                                        <div className="mt-3 px-3 flex items-center justify-between text-sm">
+                                        <div className="mt-3 px-1 sm:px-3 flex items-center justify-between text-xs sm:text-sm">
                                             <AnimatePresence mode="wait">
                                                 {isIncognito ? (
                                                     <motion.p
                                                         key="incog"
                                                         initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5 }}
-                                                        className="text-muted-foreground flex items-center gap-2"
+                                                        className="text-muted-foreground flex items-start sm:items-center gap-2 min-w-0"
                                                     >
-                                                        <ShieldAlert className="w-4 h-4 text-purple-500" />
-                                                        Your identity will not be revealed to the recipient.
+                                                        <ShieldAlert className="w-4 h-4 text-purple-500 shrink-0 mt-0.5 sm:mt-0" />
+                                                        <span className="min-w-0 break-words">Your identity will not be revealed to the recipient.</span>
                                                     </motion.p>
                                                 ) : (
                                                     <motion.p
                                                         key="named"
                                                         initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5 }}
-                                                        className="text-muted-foreground flex items-center gap-2"
+                                                        className="text-muted-foreground flex items-start sm:items-center gap-2 min-w-0"
                                                     >
-                                                        <User className="w-4 h-4 text-primary" />
-                                                        Your username will be visible to the recipient.
+                                                        <User className="w-4 h-4 text-primary shrink-0 mt-0.5 sm:mt-0" />
+                                                        <span className="min-w-0 break-words">Your username will be visible to the recipient.</span>
                                                     </motion.p>
                                                 )}
                                             </AnimatePresence>
@@ -1097,11 +1098,11 @@ export default function PublicProfilePage() {
                         initial={{ opacity: 0, y: 12 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ duration: 0.45, delay: 0.06, ease: "easeOut" }}
-                        className="flex flex-col lg:h-full lg:pl-8 lg:border-l border-border/50 lg:min-h-0 min-w-0 pb-6 lg:pb-0"
+                        className="flex flex-col lg:h-full pt-6 lg:pt-0 lg:pl-8 border-t lg:border-t-0 lg:border-l border-border/50 lg:min-h-0 min-w-0 pb-6 lg:pb-0"
                     >
                         <div className="flex items-center gap-2.5 mb-3 shrink-0">
-                            <Clock className="w-4 h-4 text-muted-foreground" />
-                            <h2 className="text-lg font-bold tracking-tight text-foreground">Recent Messages</h2>
+                            <Clock className="w-4 h-4 text-muted-foreground shrink-0" />
+                            <h2 className="text-base sm:text-lg font-bold tracking-tight text-foreground">Recent Messages</h2>
                         </div>
 
                         <div className="flex-1 relative overflow-hidden pt-2 border-t border-border/60">
@@ -1127,7 +1128,7 @@ export default function PublicProfilePage() {
                                         type="button"
                                         variant="outline"
                                         size="sm"
-                                        className="rounded-full px-5 mt-1 font-semibold"
+                                        className="rounded-full min-h-[40px] px-5 mt-1 font-semibold"
                                         onClick={() => setShowAuthModal(true)}
                                     >
                                         Sign in to view history
@@ -1137,16 +1138,16 @@ export default function PublicProfilePage() {
                                 <motion.div
                                     initial={{ opacity: 0 }}
                                     animate={{ opacity: 1 }}
-                                    className="h-full flex flex-col items-center justify-center text-center p-8"
+                                    className="h-full flex flex-col items-center justify-center text-center px-4 py-10 sm:p-8"
                                 >
                                     <div className="w-12 h-12 rounded-full bg-background border shadow-sm flex items-center justify-center mb-4">
                                         <Sparkles className="w-5 h-5 text-muted-foreground/60" />
                                     </div>
-                                    <p className="text-muted-foreground font-medium">No messages sent yet</p>
-                                    <p className="text-sm text-muted-foreground/60 mt-1 max-w-[200px]">Messages you send from this account will appear here.</p>
+                                    <p className="text-sm sm:text-base text-muted-foreground font-medium">No messages sent yet</p>
+                                    <p className="text-xs sm:text-sm text-muted-foreground/60 mt-1 max-w-[220px]">Messages you send from this account will appear here.</p>
                                 </motion.div>
                             ) : (
-                                <div className="space-y-3 h-full overflow-y-auto p-2 scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent">
+                                <div className="space-y-3 h-full overflow-y-auto overscroll-contain p-1 sm:p-2 scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent">
                                     <AnimatePresence initial={false}>
                                         {history.map((msg) => (
                                             <motion.div
@@ -1154,12 +1155,12 @@ export default function PublicProfilePage() {
                                                 initial={{ opacity: 0, scale: 0.95, y: 20 }}
                                                 animate={{ opacity: 1, scale: 1, y: 0 }}
                                                 transition={{ type: "spring", damping: 25, stiffness: 200 }}
-                                                className="bg-card border shadow-sm rounded-2xl p-5 hover:bg-accent/50 transition-colors group relative overflow-hidden shrink-0"
+                                                className="bg-card border shadow-sm rounded-2xl p-4 sm:p-5 hover:bg-accent/50 transition-colors group relative overflow-hidden shrink-0"
                                             >
                                                 {/* subtle gradient strip on the left based on identity */}
                                                 <div className={`absolute left-0 top-0 bottom-0 w-1 ${msg.identityMode === 'anonymous' ? 'bg-purple-500/80' : 'bg-primary/80'}`} />
 
-                                                <div className="flex items-center justify-between mb-3 text-xs font-mono">
+                                                <div className="flex flex-wrap items-center justify-between gap-2 mb-3 text-xs font-mono">
                                                     <span className={`flex items-center gap-1.5 px-2 py-1 rounded-md font-medium ${msg.identityMode === 'anonymous' ? 'bg-purple-500/10 text-purple-600 dark:text-purple-400' : 'bg-primary/10 text-primary'}`}>
                                                         {msg.identityMode === 'anonymous' ? <ShieldAlert className="w-3 h-3" /> : <User className="w-3 h-3" />}
                                                         {msg.identityMode === 'anonymous' ? 'Incognito' : 'Named'}
@@ -1171,11 +1172,11 @@ export default function PublicProfilePage() {
                                                 <p className="text-foreground text-sm leading-relaxed whitespace-pre-wrap break-words">
                                                     {msg.content}
                                                 </p>
-                                                <div className="mt-4 pt-3 border-t flex items-center justify-between">
-                                                    <span className="text-[11px] text-muted-foreground font-medium flex items-center gap-1.5">
-                                                        Sent {msg.identityMode === 'anonymous' ? 'anonymously' : 'publicly'} to <span className="text-foreground font-bold">{profileDisplayName || `@${username}`}</span>
+                                                <div className="mt-4 pt-3 border-t flex flex-wrap items-center justify-between gap-2">
+                                                    <span className="text-[11px] text-muted-foreground font-medium flex flex-wrap items-center gap-1 min-w-0">
+                                                        Sent {msg.identityMode === 'anonymous' ? 'anonymously' : 'publicly'} to <span className="text-foreground font-bold truncate max-w-[160px]">{profileDisplayName || `@${username}`}</span>
                                                     </span>
-                                                    <div className="flex items-center gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity duration-200 ease-out">
+                                                    <div className="flex items-center gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity duration-200 ease-out shrink-0">
                                                         <button
                                                             type="button"
                                                             onClick={() => {
@@ -1183,10 +1184,11 @@ export default function PublicProfilePage() {
                                                                 setCopiedId(msg.id)
                                                                 setTimeout(() => setCopiedId(null), 1500)
                                                             }}
-                                                            className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
+                                                            className="min-h-[38px] min-w-[38px] sm:min-h-[32px] sm:min-w-[32px] flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
                                                             title="Copy message"
+                                                            aria-label="Copy message"
                                                         >
-                                                            {copiedId === msg.id ? <CheckCircle2 className="w-3.5 h-3.5 text-green-500" /> : <Copy className="w-3.5 h-3.5" />}
+                                                            {copiedId === msg.id ? <CheckCircle2 className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-green-500" /> : <Copy className="w-4 h-4 sm:w-3.5 sm:h-3.5" />}
                                                         </button>
                                                         <button
                                                             type="button"
@@ -1200,10 +1202,11 @@ export default function PublicProfilePage() {
                                                                     }
                                                                 })
                                                             }}
-                                                            className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
+                                                            className="min-h-[38px] min-w-[38px] sm:min-h-[32px] sm:min-w-[32px] flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
                                                             title="Edit & Resend"
+                                                            aria-label="Edit and resend message"
                                                         >
-                                                            <Pencil className="w-3.5 h-3.5" />
+                                                            <Pencil className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                                                         </button>
                                                     </div>
                                                 </div>
@@ -1219,9 +1222,9 @@ export default function PublicProfilePage() {
             </main>
 
             {/* Bottom Footer */}
-            <footer className="h-12 sm:h-14 w-full px-4 sm:px-6 lg:px-10 xl:px-12 flex items-center justify-between shrink-0 border-t border-border/40 text-xs sm:text-sm text-muted-foreground">
+            <footer className="min-h-12 sm:min-h-14 w-full px-4 sm:px-6 lg:px-10 xl:px-12 py-3 sm:py-0 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex flex-wrap items-center justify-between gap-x-4 gap-y-2 shrink-0 border-t border-border/40 text-xs sm:text-sm text-muted-foreground">
                 <p>© {new Date().getFullYear()} DareToSend</p>
-                <div className="flex gap-6">
+                <div className="flex flex-wrap gap-5 sm:gap-6">
                     <Link href="/legal/terms" target="_blank" className="hover:text-foreground transition-colors">Terms</Link>
                     <Link href="/legal/privacy" target="_blank" className="hover:text-foreground transition-colors">Privacy</Link>
                 </div>
